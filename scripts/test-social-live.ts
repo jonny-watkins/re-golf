@@ -78,6 +78,7 @@ try {
     '/api/listings',
     'POST',
     {
+      private_seller: true,
       name: 'Messaging acceptance club',
       brand: 'Test',
       category: 'Drivers',

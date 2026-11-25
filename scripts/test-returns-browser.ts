@@ -147,6 +147,7 @@ try {
   }
   const [seller, buyer, outsider] = users;
   const listed = await api(seller, '/api/listings', {
+    private_seller: true,
     name: 'Return test putter ' + randomUUID().slice(0, 6),
     brand: 'Automated',
     category: 'Putters',
@@ -163,7 +164,11 @@ try {
     client_id: randomUUID(),
   });
   assert.equal(sent.status, 201, JSON.stringify(sent.data));
-  const reserved = await api(buyer, '/api/orders', { listing_id: listed.data.listing.id, request_id: randomUUID() });
+  const reserved = await api(buyer, '/api/orders', {
+    listing_id: listed.data.listing.id,
+    request_id: randomUUID(),
+    protection_start: true,
+  });
   assert.equal(reserved.status, 201, JSON.stringify(reserved.data));
   const order = reserved.data.order as { id: string; total_pence: number };
   const intent = await pay(order);

@@ -15,6 +15,7 @@ import { searchFilters } from './search.js';
 import { accountRoutes } from './account.js';
 import { resendSender, sendPendingEmails, type EmailSender } from './email.js';
 import { runRetention } from './retention.js';
+import { complianceRoutes, requirePrivateSeller, withoutDeclaration } from './compliance.js';
 import { timingSafeEqual, createHash } from 'node:crypto';
 
 export type ClientFactory = (token?: string) => SupabaseClient;
@@ -217,6 +218,9 @@ export function createApp(
       listingDetailsEnabled,
       photosEnabled: Boolean(storageAdmin) && listingDetailsEnabled,
       paymentsEnabled: Boolean(payments),
+      // False only with live payment keys: the real site, which shows no preview notices or example listings.
+      testMode: !/^(sk|rk)_live_/.test(config.stripeSecretKey),
+      company: config.company,
       pricing: await buyerPricing(),
     });
   });
@@ -293,6 +297,11 @@ export function createApp(
         const settings = await storageAdmin.rpc('marketplace_settings');
         canBuy = !(settings.data as { require_payouts?: boolean } | null)?.require_payouts;
       }
+      // A seller close to the HMRC reporting threshold must add tax details before selling more.
+      if (canBuy) {
+        const tax = await storageAdmin.rpc('tax_details_needed', { p_seller: listing.seller_id });
+        if (!tax.error && tax.data === true) canBuy = false;
+      }
     }
     res.json({ listing: data, can_buy: canBuy });
   });
@@ -316,7 +325,8 @@ export function createApp(
   });
   app.post('/api/listings', async (req, res) => {
     const { db, user } = await authenticated(req);
-    const input = await compatibleInput(req.body);
+    const input = await compatibleInput(withoutDeclaration(req.body));
+    await requirePrivateSeller(db, user, req.body);
     const { data, error } = await db
       .from('listings')
       .insert({ ...input, seller_id: user.id })
@@ -328,7 +338,7 @@ export function createApp(
   app.put('/api/listings/:id', async (req, res) => {
     const { db, user } = await authenticated(req);
     const id = z.uuid().parse(req.params.id);
-    const input = await compatibleInput(req.body);
+    const input = await compatibleInput(withoutDeclaration(req.body));
     const { data, error } = await db
       .from('listings')
       .update(input)
@@ -487,6 +497,7 @@ export function createApp(
     });
   });
   socialRoutes(app, authenticated, columns);
+  complianceRoutes(app, authenticated);
   if (payments && storageAdmin) orderRoutes(app, authenticated, storageAdmin, payments, config.origin);
   if (storageAdmin) {
     accountRoutes(app, authenticated, storageAdmin, payments);

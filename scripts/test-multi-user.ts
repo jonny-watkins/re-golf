@@ -40,6 +40,7 @@ const request = (
     body: body === undefined ? undefined : binary ? (body as BodyInit) : JSON.stringify(body),
   });
 const input = {
+  private_seller: true,
   name: 'Disposable multi-user test',
   brand: 'Test',
   category: 'Drivers',

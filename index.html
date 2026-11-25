@@ -136,6 +136,12 @@
     footer .brand-mark { width: 29px; height: 29px; border-radius: 10px 10px 10px 3px; }
     footer .brand-mark svg { width: 17px; height: 17px; }
     .footer-note { max-width: 550px; text-align: right; line-height: 1.5; }
+    .demo-strip[hidden], #example-listings[hidden] { display: none; }
+    .confirm-line { display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; line-height: 1.45; margin: 12px 0; }
+    .confirm-line input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+    .confirm-line[hidden], #tax-form[hidden] { display: none; }
+    .company-line { font-size: .78rem; opacity: .8; margin-top: 6px; }
+    .link-button { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; }
 
     dialog { border: 0; border-radius: 20px; width: min(560px, calc(100% - 28px)); max-height: min(88vh, 850px); padding: 0; box-shadow: 0 24px 80px rgba(11, 25, 16, .28); color: var(--ink); }
     dialog::backdrop { background: rgba(16, 29, 20, .52); backdrop-filter: blur(3px); }
@@ -352,7 +358,7 @@
       </div>
     </section>
 
-    <div class="demo-strip">
+    <div class="demo-strip" id="preview-notice">
       <div class="wrap">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 3.8 7v5.5c0 4.8 3.5 7.6 8.2 9.5 4.7-1.9 8.2-4.7 8.2-9.5V7L12 3Z" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v5m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <span id="connection-status" role="status">Loading the marketplace?</span>
@@ -398,7 +404,7 @@
   <footer>
     <div class="wrap footer-row">
       <a class="brand" href="#" aria-label="Relofted home"><img class="brand-logo" src="/relofted-logo.svg" alt="Relofted" width="333" height="129"></a>
-      <nav class="footer-links" aria-label="Policies"><a href="/buyer-protection.html">How it works</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav><div class="footer-note">Relofted development preview. Payments run in test mode: no real money moves. Example listings are labelled and kept separate from seller listings.</div>
+      <nav class="footer-links" aria-label="Policies"><a href="/buyer-protection.html">How it works</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav><div class="footer-note"><span id="footer-note"></span><div class="company-line" id="company-line"></div></div>
     </div>
   </footer>
 
@@ -423,6 +429,7 @@
       </div>
       <button id="message-seller" class="button button-dark" type="button" hidden>Message seller</button>
       <button id="admin-takedown" class="button button-outline" type="button" hidden>Take off sale (support)</button>
+      <p><button id="report-listing" class="link-button" type="button" hidden>Report this listing</button></p>
       <div id="owner-actions" class="dialog-actions" hidden><button id="edit-listing" class="button button-light" type="button">Edit listing</button><button id="archive-listing" class="button button-outline" type="button">Archive listing</button></div><p id="listing-message" role="status"></p>
     </div>
   </dialog>
@@ -448,8 +455,22 @@
         </div>
           <div class="field full"><label for="club-description">Description</label><textarea id="club-description" name="description" rows="4" maxlength="2000" placeholder="Describe wear, specifications, and anything a buyer should know."></textarea></div>
         <div class="field full"><label for="club-photos">Photos</label><p id="photo-help" class="photo-help">Up to six JPEG, PNG or WebP photos, 8 MB each. Include the face, shaft and any wear. New photos upload when you save. Changes to existing photos save immediately.</p><input id="club-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photo-help photo-status"><div id="photo-editor" class="photo-grid"></div><p id="photo-status" role="status" class="photo-help"></p></div>
+        <label class="confirm-line" id="private-seller-line"><input id="private-seller" name="private_seller" type="checkbox"> <span>I am selling my own golf equipment as a private individual, not as a business or for resale. <a href="/terms.html" target="_blank" rel="noopener">Terms</a></span></label>
         <button class="button button-dark" type="submit" style="width:100%">Save listing</button>
         <div class="status-message" id="sell-message" role="status"></div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="listing-report-dialog" aria-labelledby="listing-report-title">
+    <div class="dialog-inner">
+      <div class="dialog-head"><h2 id="listing-report-title">Report this listing</h2><button class="icon-button" type="button" data-close-dialog aria-label="Close report">×</button></div>
+      <form id="listing-report-form">
+        <div class="field"><label for="listing-report-reason">Reason</label><select id="listing-report-reason" required><option value="counterfeit">Counterfeit or fake</option><option value="stolen">Possibly stolen</option><option value="prohibited">Not allowed on Relofted</option><option value="misleading">Misleading description or photos</option><option value="scam">Suspected scam</option><option value="other">Something else</option></select></div>
+        <div class="field"><label for="listing-report-details">What is wrong?</label><textarea id="listing-report-details" maxlength="2000" rows="3" required></textarea></div>
+        <p>Your report is private and is reviewed by a person. The seller is not told who reported it.</p>
+        <button type="submit" class="button button-dark">Send report</button>
+        <p id="listing-report-message" role="status"></p>
       </form>
     </div>
   </dialog>
@@ -471,7 +492,7 @@
         <form id="report-form" hidden>
           <div class="field"><label for="report-reason">Reason</label><select id="report-reason"><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="scam">Suspected scam</option><option value="other">Other</option></select></div>
           <div class="field"><label for="report-details">What happened?</label><textarea id="report-details" maxlength="2000" rows="3" required></textarea></div>
-          <p>Your report is private to you and the review team. Reports are reviewed manually during this preview.</p>
+          <p>Your report is private to you and the review team. Reports are reviewed by a person.</p>
           <button id="submit-report" type="submit" class="button button-dark">Submit report</button>
         </form>
       </section>
@@ -485,6 +506,16 @@
       <button id="orders-refresh" type="button" class="button button-outline">Refresh</button>
       <p id="orders-status" role="status" aria-live="polite"></p>
       <div id="orders-payouts"></div>
+      <div id="orders-tax"></div>
+      <form id="tax-form" hidden>
+        <p>The law requires marketplaces to collect these details from sellers and, above the legal limits, report them and your sales to HM Revenue and Customs. Being reported does not mean you owe tax: HMRC does not tax people selling their own used items for less than they paid. Your details are used for nothing else. <a href="/privacy.html" target="_blank" rel="noopener">Privacy notice</a></p>
+        <div class="field"><label for="tax-name">Full legal name</label><input id="tax-name" maxlength="100" required autocomplete="name"></div>
+        <div class="field"><label for="tax-dob">Date of birth</label><input id="tax-dob" type="date" required autocomplete="bday"></div>
+        <div class="field"><label for="tax-address">Home address</label><textarea id="tax-address" rows="2" maxlength="300" required autocomplete="street-address"></textarea></div>
+        <div class="field"><label for="tax-type">Tax reference</label><select id="tax-type"><option value="nino">National Insurance number</option><option value="utr">Self Assessment UTR</option></select></div>
+        <div class="field"><label for="tax-id">Number</label><input id="tax-id" maxlength="20" required autocomplete="off" placeholder="e.g. QQ123456C"></div>
+        <button type="submit" class="button button-dark">Save tax details</button>
+      </form>
       <h3>Your purchases</h3><div id="orders-purchases"></div>
       <h3>Your sales</h3><div id="orders-sales"></div>
     </div>

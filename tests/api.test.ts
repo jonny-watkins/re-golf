@@ -105,7 +105,10 @@ test('unconfigured app is honest and rejects writes', async () => {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     const response = await fetch(`${url}/api/config`);
-    assert.equal((await response.json()).configured, false);
+    const settings = await response.json();
+    assert.equal(settings.configured, false);
+    // Preview notices and example listings show unless the payment keys are live ones.
+    assert.equal(settings.testMode, true);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.equal((await fetch(`${url}/api/listings`)).status, 503);
     assert.equal(
@@ -203,4 +206,14 @@ test('search matches every word across name, brand and description, with user te
 });
 test('the one-paste production database file matches the migrations', () => {
   execFileSync(process.execPath, ['scripts/build-production-sql.mjs', '--check'], { stdio: 'pipe' });
+});
+test('with live payment keys the site drops its preview notices', async () => {
+  const server = createApp({ ...readConfig({}), stripeSecretKey: 'sk_live_not_a_real_key' }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/config`);
+    assert.equal((await response.json()).testMode, false);
+  } finally {
+    server.close();
+  }
 });

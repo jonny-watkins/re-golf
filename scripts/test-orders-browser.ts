@@ -180,6 +180,7 @@ try {
   const [seller, buyer] = users;
   const title = 'Browser test putter ' + randomUUID().slice(0, 6);
   const made = await api(seller, '/api/listings', {
+    private_seller: true,
     name: title,
     brand: 'Automated',
     category: 'Putters',
@@ -219,6 +220,7 @@ try {
   ])
     assert.ok(breakdown.includes(line), `${line} missing from: ${breakdown}`);
   await snap(buyerPage, 'price-breakdown');
+  await buyerPage.locator('#protection-start').check();
   await buyerPage.locator('#checkout-button').click();
   await buyerPage.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
   await buyerPage.getByText('Tracked delivery').first().waitFor({ timeout: 60_000 });

@@ -64,6 +64,7 @@ async function api(user: User | null, path: string, body?: unknown, method = bod
 }
 async function newListing(seller: User, price = 1000) {
   const made = await api(seller, '/api/listings', {
+    private_seller: true,
     name: 'TEST ORDER do not buy',
     brand: 'Automated',
     category: 'Putters',
@@ -138,7 +139,11 @@ async function until(done: () => Promise<boolean>, tries = 20) {
   throw new Error('Timed out waiting');
 }
 async function reserve(buyer: User, listing: string) {
-  const made = await api(buyer, '/api/orders', { listing_id: listing, request_id: randomUUID() });
+  const made = await api(buyer, '/api/orders', {
+    listing_id: listing,
+    request_id: randomUUID(),
+    protection_start: true,
+  });
   assert.equal(made.status, 201, JSON.stringify(made.data));
   return made.data.order as { id: string; total_pence: number };
 }
@@ -208,7 +213,11 @@ try {
           [409, true],
           JSON.stringify(quote.data),
         );
-        const made = await api(alice, '/api/orders', { listing_id: listing, request_id: randomUUID() });
+        const made = await api(alice, '/api/orders', {
+          listing_id: listing,
+          request_id: randomUUID(),
+          protection_start: true,
+        });
         assert.equal(made.status, 409, JSON.stringify(made.data));
       } finally {
         await admin.rpc('set_require_payouts', { p_required: false });
@@ -227,7 +236,9 @@ try {
 
   await check('two simultaneous buyers: exactly one gets the item and a Stripe checkout', async () => {
     const [a, b] = await Promise.all(
-      [alice, bob].map(buyer => api(buyer, '/api/orders', { listing_id: listing, request_id: randomUUID() })),
+      [alice, bob].map(buyer =>
+        api(buyer, '/api/orders', { listing_id: listing, request_id: randomUUID(), protection_start: true }),
+      ),
     );
     assert.deepEqual([a.status, b.status].sort(), [201, 409], JSON.stringify([a.data, b.data]));
     const winner = a.status === 201 ? a : b;
@@ -745,6 +756,7 @@ try {
         );
         assert.equal(await listingStatus(onSale), 'archived');
         const blocked = await api(seller, '/api/listings', {
+          private_seller: true,
           name: 'TEST while suspended',
           brand: 'Automated',
           category: 'Putters',
@@ -765,6 +777,7 @@ try {
         listings.push(
           (
             await api(seller, '/api/listings', {
+              private_seller: true,
               name: 'TEST after restore',
               brand: 'Automated',
               category: 'Putters',
@@ -781,6 +794,7 @@ try {
       // Carol sells one club and has saved another; Alice has an order in progress.
       const carols = (
         await api(carol, '/api/listings', {
+          private_seller: true,
           name: 'TEST carol club',
           brand: 'Automated',
           category: 'Putters',
@@ -814,6 +828,7 @@ try {
       assert.notEqual(
         (
           await api(carol, '/api/listings', {
+            private_seller: true,
             name: 'TEST after deletion',
             brand: 'Automated',
             category: 'Putters',

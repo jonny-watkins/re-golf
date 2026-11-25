@@ -8,3 +8,4 @@ coverage/
 .supabase/
 supabase/.temp/
 artifacts/
+private-reports/

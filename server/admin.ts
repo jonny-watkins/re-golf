@@ -57,10 +57,28 @@ export function adminRoutes(
         .limit(100),
       'Reports',
     ) as { reporter_id: string }[];
+    // Listing reports arrive with a later migration; none until then.
+    const listed = await admin
+      .from('listing_reports')
+      .select(
+        'id,listing_id,reporter_id,reason,details,status,created_at,listing:listings(name,brand,status,seller_id)',
+      )
+      .neq('status', 'resolved')
+      .order('created_at')
+      .limit(100);
+    if (listed.error && !missing(listed.error)) throw new Error('Listing reports failed');
+    const listingReports = (listed.error ? [] : listed.data) as unknown as {
+      reporter_id: string;
+      listing: { seller_id: string } | null;
+    }[];
     const ids = [
       ...new Set([
         ...orders.flatMap(order => [order.buyer_id, order.seller_id]),
         ...reports.map(report => report.reporter_id),
+        ...listingReports.flatMap(report => [
+          report.reporter_id,
+          ...(report.listing ? [report.listing.seller_id] : []),
+        ]),
       ]),
     ];
     // suspended_at arrives with a later migration; fall back to names only until then.
@@ -73,7 +91,13 @@ export function adminRoutes(
     }
     const settings = await admin.rpc('marketplace_settings');
     if (settings.error && !missing(settings.error)) throw new Error('Settings failed');
-    res.json({ orders, reports, profiles, settings: settings.error ? null : settings.data });
+    res.json({
+      orders,
+      reports,
+      listingReports: listed.error ? null : listingReports,
+      profiles,
+      settings: settings.error ? null : settings.data,
+    });
   });
 
   app.get('/api/admin/orders/:id', async (req, res) => {
@@ -212,6 +236,21 @@ export function adminRoutes(
     res.json({ ok: true });
   });
 
+  app.post('/api/admin/listing-reports/:id', async (req, res) => {
+    const user = await adminOnly(req);
+    const id = z.uuid().parse(req.params.id);
+    const input = note
+      .extend({ status: z.enum(['reviewed', 'resolved']) })
+      .strict()
+      .parse(req.body);
+    const updated = must(
+      await admin.from('listing_reports').update({ status: input.status }).eq('id', id).select('id'),
+      'Listing report',
+    ) as unknown[];
+    if (!updated.length) throw new HttpError(404, 'Report not found.');
+    await record(user, `listing_report_${input.status}`, id, input.note);
+    res.json({ ok: true });
+  });
   app.post('/api/admin/listings/:id/takedown', async (req, res) => {
     const user = await adminOnly(req);
     const id = z.uuid().parse(req.params.id);

@@ -25,6 +25,10 @@ const child = spawn(process.execPath, ['dist/server.js'], {
     STRIPE_SECRET_KEY: '',
     STRIPE_WEBHOOK_SECRET: '',
     STRIPE_CONNECT_WEBHOOK_SECRET: '',
+    // Likewise the email and support settings, which need the database key this run leaves out.
+    EMAIL_API_KEY: '',
+    EMAIL_FROM: '',
+    ADMIN_EMAILS: '',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });

@@ -26,9 +26,20 @@ type Report = {
   status: string;
   created_at: string;
 };
+type ListingReport = {
+  id: string;
+  listing_id: string;
+  reporter_id: string;
+  reason: string;
+  details: string;
+  status: string;
+  created_at: string;
+  listing: { name: string; brand: string; status: string; seller_id: string } | null;
+};
 type Overview = {
   orders: Order[];
   reports: Report[];
+  listingReports?: ListingReport[] | null;
   profiles: { id: string; display_name: string; suspended_at?: string | null; deleted_at?: string | null }[];
   settings: { checkout_enabled: boolean } | null;
 };
@@ -278,6 +289,41 @@ export function setupAdmin(
           const note = reason(`${label} this report?`);
           if (!note) return;
           await post(`/api/admin/reports/${report.id}`, { status: next, note });
+          await load();
+        });
+      }
+    }
+    for (const report of data.listingReports || []) {
+      const row = add(reports, 'section', '', 'order-row');
+      const title = report.listing ? `${report.listing.brand} ${report.listing.name}` : 'Listing';
+      add(row, 'h4', `Listing: ${title} — ${report.reason} — ${report.status}`);
+      add(
+        row,
+        'p',
+        `${when(report.created_at)} from ${name(report.reporter_id)}: ${report.details}` +
+          (report.listing ? ` · Seller ${name(report.listing.seller_id)} · Listing ${report.listing.status}` : ''),
+      );
+      const link = add(row, 'a', 'Open listing');
+      link.href = `/listing/${report.listing_id}`;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const actions = add(row, 'div', '', 'order-actions');
+      if (report.listing?.status === 'active')
+        button(actions, 'Take listing off sale', async () => {
+          const note = reason(`Take "${title}" off sale?`);
+          if (!note) return;
+          await post(`/api/admin/listings/${report.listing_id}/takedown`, { note });
+          await load();
+        });
+      for (const [label, next] of [
+        ['Mark reviewed', 'reviewed'],
+        ['Resolve', 'resolved'],
+      ] as const) {
+        if (report.status === next) continue;
+        button(actions, label, async () => {
+          const note = reason(`${label} this listing report?`);
+          if (!note) return;
+          await post(`/api/admin/listing-reports/${report.id}`, { status: next, note });
           await load();
         });
       }

@@ -50,6 +50,7 @@ Nothing here has been done yet. The current preview, database and Stripe sandbox
   | `ADMIN_EMAILS` | support administrators' sign-in emails, comma-separated |
   | `EMAIL_API_KEY`, `EMAIL_FROM` | from step 4 |
   | `PREVIEW_ACCESS_PASSWORD` | a long password for now; remove it at step 6 to open the site |
+  | `COMPANY_NUMBER`, `REGISTERED_OFFICE` | shown in the site footer; the law requires both on the website (see LEGAL_REVIEW.md) |
 
 - [ ] [J] Add the custom domain in Render and point the domain's DNS at it as Render instructs. Wait for the HTTPS certificate.
 
@@ -58,6 +59,13 @@ Nothing here has been done yet. The current preview, database and Stripe sandbox
 - [ ] [J] Create an account with the email provider (Resend), add the domain, and add the DNS records it gives you. Wait until it shows as verified.
 - [ ] [J] Create an API key. Set `EMAIL_API_KEY` and `EMAIL_FROM` (for example `Relofted <orders@relofted.co.uk>`) on Render.
 - [ ] [J] Create the support mailbox and make sure replies to the sending address reach a person.
+
+## 4a. Legal and regulatory
+
+- [ ] [J] Points in `LEGAL_REVIEW.md` section 1 settled with the adviser and Stripe, in particular whether holding buyers' money needs FCA authorisation.
+- [ ] [J] Online Safety Act illegal content risk assessment and children's access assessment written and kept.
+- [ ] [J] ICO data protection fee paid; registration number in the privacy notice.
+- [ ] [J] Registered with HMRC as a reporting platform operator. Each January: `npm run platform:report -- <year> --eur-per-gbp=<rate>`, submit to HMRC, then rerun with `--send-copies`.
 
 ## 5. Checks while the site is still private
 

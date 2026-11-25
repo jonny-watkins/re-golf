@@ -9,6 +9,8 @@ export const retentionDays = {
   sentEmail: 30,
   /** Payment-provider event IDs, kept only to recognise repeats; providers stop retrying after a few days. */
   paymentEvent: 90,
+  /** Conversations, counted from their last message (privacy notice: 2 years). Kept while a report or order is open. */
+  conversation: 730,
 };
 
 /**
@@ -17,7 +19,7 @@ export const retentionDays = {
  */
 export async function runRetention(admin: SupabaseClient, now = Date.now()) {
   const before = (days: number) => new Date(now - days * 86_400_000).toISOString();
-  const result = { addresses: 0, emails: 0, paymentEvents: 0 };
+  const result = { addresses: 0, emails: 0, paymentEvents: 0, messages: 0 };
   const count = (deleted: { data: unknown[] | null; error: { code?: string } | null }, what: string) => {
     if (deleted.error) {
       // Tables from a migration that has not been applied yet simply have nothing to clean.
@@ -52,5 +54,9 @@ export async function runRetention(admin: SupabaseClient, now = Date.now()) {
       .select('event_id'),
     'Payment event',
   );
+  const purged = await admin.rpc('purge_old_conversations', { p_before: before(retentionDays.conversation) });
+  if (purged.error) {
+    if (!missing(purged.error)) throw new Error('Conversation clean-up failed');
+  } else result.messages = Number(purged.data) || 0;
   return result;
 }

@@ -30,7 +30,13 @@ test('clean-up removes only records past their retention period and never orders
       { event_id: 'evt_new', received_at: daysAgo(10) },
     ],
   };
+  const purges: string[] = [];
   const admin = {
+    rpc: async (name: string, args: { p_before: string }) => {
+      assert.equal(name, 'purge_old_conversations');
+      purges.push(args.p_before);
+      return { data: purges.length === 1 ? 3 : 0, error: null };
+    },
     from: (table: string) => {
       let rows = tables[table];
       let deleting = false;
@@ -57,7 +63,9 @@ test('clean-up removes only records past their retention period and never orders
       return query;
     },
   } as unknown as SupabaseClient;
-  assert.deepEqual(await runRetention(admin, now), { addresses: 2, emails: 1, paymentEvents: 1 });
+  assert.deepEqual(await runRetention(admin, now), { addresses: 2, emails: 1, paymentEvents: 1, messages: 3 });
+  // Conversations go two years after their last message, as the privacy notice says.
+  assert.equal(Math.round((now - Date.parse(purges[0])) / 86_400_000), 730);
   assert.deepEqual(
     tables.order_addresses.map(row => row.order_id),
     ['recent-done', 'old-open'],
@@ -71,7 +79,7 @@ test('clean-up removes only records past their retention period and never orders
     ['evt_new'],
   );
   assert.equal(tables.orders.length, 4);
-  assert.deepEqual(await runRetention(admin, now), { addresses: 0, emails: 0, paymentEvents: 0 });
+  assert.deepEqual(await runRetention(admin, now), { addresses: 0, emails: 0, paymentEvents: 0, messages: 0 });
   assert.ok(retentionDays.deliveryAddress >= 14, 'sellers and support need the address for a while after delivery');
 });
 

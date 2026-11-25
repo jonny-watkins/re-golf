@@ -13,6 +13,8 @@ export type AppConfig = {
   adminEmails: string[];
   emailApiKey: string;
   emailFrom: string;
+  /** Trading disclosures shown in the site footer: name, and once set, company number and registered office. */
+  company: { name: string; number: string; office: string };
 };
 
 export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -117,5 +119,10 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     adminEmails,
     emailApiKey,
     emailFrom,
+    company: {
+      name: env.COMPANY_NAME?.trim() || 'Relofted Ltd',
+      number: env.COMPANY_NUMBER?.trim() || '',
+      office: env.REGISTERED_OFFICE?.trim() || '',
+    },
   };
 }

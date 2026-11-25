@@ -44,9 +44,11 @@ test('problem photos and unread messages: database rules', async t => {
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema public,auth to anon,authenticated,service_role; grant execute on function auth.uid() to anon,authenticated,service_role;`);
     const folder = new URL('../supabase/migrations/', import.meta.url);
-    const files = (await readdir(folder)).filter(name => !/listing_photos|harden_function/.test(name)).sort();
-    const last = files.pop()!;
-    assert.match(last, /issue_photos_and_unread/);
+    const all = (await readdir(folder)).filter(name => !/listing_photos|harden_function/.test(name)).sort();
+    // This migration is applied over existing data below; later migrations follow it.
+    const at = all.findIndex(name => /issue_photos_and_unread/.test(name));
+    assert.ok(at > 0);
+    const [files, last, later] = [all.slice(0, at), all[at], all.slice(at + 1)];
     for (const file of files) await db.exec(await readFile(new URL(file, folder), 'utf8'));
     for (const id of [seller, buyer, other]) await db.query("insert into auth.users values($1,'{}',now())", [id]);
     await admin('select public.set_checkout_enabled(true)');
@@ -80,6 +82,7 @@ test('problem photos and unread messages: database rules', async t => {
     const old = await send(seller, 'Yes');
     await db.exec('reset role');
     await db.exec(await readFile(new URL(last, folder), 'utf8'));
+    for (const file of later) await db.exec(await readFile(new URL(file, folder), 'utf8'));
 
     await t.test(
       'messages sent before the change count as read; new ones are unread for the other person only',

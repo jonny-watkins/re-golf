@@ -424,6 +424,54 @@ export function setupOrders(
     if (!actions.childElementCount) actions.remove();
   }
 
+  /** Seller tax details for HMRC reporting: asked for only when needed, and editable once saved. */
+  async function loadTax(gen: number, selling: boolean) {
+    const box = el('orders-tax');
+    const form = el('tax-form') as HTMLFormElement;
+    box.replaceChildren();
+    form.hidden = true;
+    const data = await api<{
+      tax: { needed: boolean; saved: boolean; tax_id_type: string | null; tax_id_last4: string | null } | null;
+    }>('/api/me/tax').catch(() => ({ tax: null }));
+    if (gen !== generation || !data.tax) return;
+    const tax = data.tax;
+    if (tax.needed) {
+      add(
+        box,
+        'p',
+        'Selling your own used equipment normally means no tax to pay. But once a seller reaches 30 sales or £1,700 in a year, the law requires marketplaces to share their details with HMRC. You are getting close, so add yours now so buyers can keep buying your items.',
+      );
+      form.hidden = false;
+    } else if (tax.saved) {
+      add(
+        box,
+        'p',
+        `Tax details saved (${tax.tax_id_type === 'utr' ? 'UTR' : 'National Insurance number'} ending ${tax.tax_id_last4}).`,
+      );
+      button(box, 'Update tax details', async () => {
+        form.hidden = false;
+      });
+    } else if (selling) add(box, 'p', 'If you sell a lot, we will ask for your tax details here.');
+  }
+  el('tax-form').addEventListener('submit', event => {
+    event.preventDefault();
+    void run(async () => {
+      await api('/api/me/tax', {
+        method: 'PUT',
+        body: JSON.stringify({
+          legal_name: (el('tax-name') as HTMLInputElement).value.trim(),
+          date_of_birth: (el('tax-dob') as HTMLInputElement).value,
+          address: (el('tax-address') as HTMLTextAreaElement).value.trim(),
+          tax_id_type: (el('tax-type') as HTMLSelectElement).value,
+          tax_id: (el('tax-id') as HTMLInputElement).value.trim(),
+        }),
+      });
+      (el('tax-form') as HTMLFormElement).reset();
+      status('Tax details saved.');
+      await load();
+    });
+  });
+
   async function load() {
     const gen = generation;
     const data = await api<{
@@ -451,7 +499,7 @@ export function setupOrders(
         payouts,
         'p',
         selling.length
-          ? 'Set up payouts to receive the money from your sales. Your payments are held safely until you do.'
+          ? 'Set up payouts to receive the money from your sales. Your money is held until you do.'
           : 'Selling? Set up payouts first. Buyers can only buy your items once you can be paid.',
       );
       button(
@@ -464,6 +512,7 @@ export function setupOrders(
         selling.length > 0,
       );
     }
+    await loadTax(gen, selling.length > 0);
     const reviewed = new Set(data.reviewed || []);
     for (const order of data.orders)
       renderOrder(
@@ -507,7 +556,8 @@ export function setupOrders(
       generation++;
       requests.clear();
       dialog.close();
-      for (const id of ['orders-purchases', 'orders-sales', 'orders-payouts']) el(id).replaceChildren();
+      for (const id of ['orders-purchases', 'orders-sales', 'orders-payouts', 'orders-tax']) el(id).replaceChildren();
+      (el('tax-form') as HTMLFormElement).hidden = true;
       status('');
     },
     quote: (listing: string) =>
@@ -521,7 +571,8 @@ export function setupOrders(
       requests.set(listing, request);
       const data = await api<{ order: Order; checkout_url?: string }>('/api/orders', {
         method: 'POST',
-        body: JSON.stringify({ listing_id: listing, request_id: request }),
+        // The buyer has ticked the box asking for buyer protection to start when they pay.
+        body: JSON.stringify({ listing_id: listing, request_id: request, protection_start: true }),
       });
       requests.delete(listing);
       if (data.checkout_url) location.assign(data.checkout_url);

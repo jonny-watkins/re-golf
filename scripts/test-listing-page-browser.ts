@@ -63,6 +63,7 @@ try {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
+      private_seller: true,
       name,
       brand: 'Automated',
       category: 'Putters',
@@ -112,7 +113,7 @@ try {
   const buy = page.locator('#checkout-button');
   await buy.filter({ hasText: 'Not available to buy yet' }).waitFor();
   assert.equal(await buy.isDisabled(), true);
-  assert.match(await page.locator('#estimate-note').innerText(), /seller has not finished setting up payments/);
+  assert.match(await page.locator('#estimate-note').innerText(), /seller has not finished setting up their account/);
   await snap('shared-link');
 
   step('closing returns to the marketplace address; opening from the list gives the listing address');

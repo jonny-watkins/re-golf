@@ -405,13 +405,23 @@ export function orderRoutes(
   });
   app.post('/api/orders', async (req, res) => {
     const { db, user } = await authenticate(req);
-    const { listing_id, request_id } = z
-      .object({ listing_id: z.uuid(), request_id: z.uuid() })
+    const { listing_id, request_id, protection_start } = z
+      .object({ listing_id: z.uuid(), request_id: z.uuid(), protection_start: z.boolean().optional() })
       .strict()
       .parse(req.body);
+    // The buyer protection fee pays for a service from Relofted, which the buyer asks to start at once
+    // (Consumer Contracts Regulations). The request is required and its time kept on the order.
+    if (protection_start !== true)
+      throw new HttpError(400, 'Confirm that you want buyer protection to start when you pay.');
     const order = check(
       await db.rpc('order_action', { p_action: 'reserve', p_listing: listing_id, p_request: request_id }),
     ) as OrderRow;
+    const noted = await admin
+      .from('orders')
+      .update({ protection_requested_at: new Date().toISOString() })
+      .eq('id', order.id)
+      .is('protection_requested_at', null);
+    if (noted.error && !missing(noted.error)) console.error('Protection request time not saved for order', order.id);
     // A repeated request for an order that has moved on returns it without a new payment page.
     if (order.status !== 'awaiting_payment') {
       res.json({ order });

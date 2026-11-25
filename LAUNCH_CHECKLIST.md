@@ -30,7 +30,7 @@ What stands between this and a publishable app:
 - [x] [J] Migration `20261117210000_accounts_and_emails.sql` applied to the development database (17 Nov). Verified on the preview: emails queued to the right person at each order step, suspension, account deletion (16 hosted checks pass).
 - [x] [J] Migration `20261118130000_minimum_fee_and_payout_rule.sql` applied to the development database (18 Nov). Verified on the preview: £3 minimum fee charged through Stripe, an item cannot be bought until its seller has finished payout setup (19 hosted checks and the browser purchase pass).
 - [x] [D] The listing page says when an item cannot be bought yet (19 Nov): buyers see "Not available to buy yet" and why; the seller sees a prompt to set up payouts.
-- [ ] [J] **Choose the support administrators:** set `ADMIN_EMAILS` on Render (and in local `.env`) to the sign-in email(s) allowed to open the Support screen, comma-separated. Until then the screen is off.
+- [x] [J] **Support administrators:** `ADMIN_EMAILS=md@relofted.co.uk` set on Render and in local `.env` (20 Nov). Verified on the preview: md@ signed in and the Support screen loaded.
 - [ ] [J] Look over the `payments` branch and merge it into `main` when happy.
 
 ## 1. Decisions
@@ -89,7 +89,7 @@ Sandbox connected 17 Nov. Verified against Stripe: checkout creation (correct to
 - [x] [J] Migration `20261117150000_orders_escrow.sql` applied to the development database and buying switched on there (17 Nov).
 - [x] [D] Hosted acceptance, `npx tsx scripts/test-orders-live.ts` (17 Nov, 11/11 on the Render preview with the Stripe sandbox): quote, two simultaneous buyers, privacy, cancel closes the Stripe checkout, signed payment holds funds, duplicate and forged webhooks, address visibility, mandatory tracking, 48-hour hold, early release, payout waiting for onboarding, problem report then full refund through Stripe, non-dispatch refund, late payment refunded not double-sold. Payment arrival is simulated with a real test-card charge plus a signed event.
 - [x] [D] Browser purchase on the preview with Stripe's test card (17 Nov): genuine Stripe webhook marked the order paid, funds held, delivery address saved, seller posted with tracking, buyer confirmed and released, the preview server transferred £10.95 to the seller by itself, seller screen showed "sent". The connected-accounts webhook was subscribed to the wrong event (`account.external_account.updated`); corrected to `account.updated` in the sandbox and proven.
-- [ ] [J] Click through Stripe's payout setup form once as a seller (Orders → Set up payouts). Stripe shows a CAPTCHA to scripts, so this one step was not automated; the payout itself was proven with a test seller set up through Stripe's API. Test values: phone "use test number", code 000000, date of birth 01/01/1901, address line `address_full_match`, sort code 108800, account 00012345.
+- [ ] [J] Click through Stripe's payout setup form once as a seller (Orders → Set up payouts). Deferred by Jonny (20 Nov) until the business account is linked to Stripe; the sandbox still shows the business name "Re-Golf sandbox" on this form, so rename it to Relofted at the same time. Stripe shows a CAPTCHA to scripts, so this one step was not automated; the payout itself was proven with a test seller set up through Stripe's API. Test values: phone "use test number", code 000000, date of birth 01/01/1901, address line `address_full_match`, sort code 108800, account 00012345.
 - [x] [D] Checkout limited to cards (Apple Pay and Google Pay included); Klarna and other pay-later methods are off. Buyer email is prefilled.
 - [ ] [D] Declined-card behaviour observed in the browser (abandonment and expiry are covered by the hosted checks).
 - [x] [D] Bank dispute or support refund after the seller has been paid: the transfer is taken back, then the buyer refunded if that was the decision. Proven against the Stripe sandbox (transfer fully reversed, buyer refunded in full). A real bank dispute event has not been simulated.
@@ -133,12 +133,13 @@ Sandbox connected 17 Nov. Verified against Stripe: checkout creation (correct to
 
 - [x] Support screen for administrators named in `ADMIN_EMAILS`: orders needing a decision (release to seller or refund buyer), order history with the buyer–seller messages, reports queue, take a listing off sale, pause all new purchases. Every action requires a reason and is audited. Non-administrators get a plain "not found". Hosted test passed (`npm run test:orders:live`, 13 checks).
 - [x] Support can suspend or restore a member from an order's details: they cannot list, message, save or trade, and their listings come off sale; orders already under way continue. Database rules tested; hosted check waits for the pending migration.
-- [ ] [J] Named support owner, support mailbox, and a review cadence for reports.
+- [ ] [J] Named support owner and a review cadence for reports. Support mailbox done (20 Nov): free ImprovMX forwarding for relofted.co.uk (catch-all plus md@, support@, orders@) to Jonny's own inbox; replies currently come from that inbox, not support@. Upgrade to a real mailbox before launch.
 - [x] Account deletion from "My account": refused while an order is in progress; otherwise the profile, listings, photos, saved clubs and delivery addresses are removed, the sign-in email is scrubbed and sign-in blocked, the Stripe payout account is closed, and order records are kept. Messages stay visible to the other person as from a "Deleted member" — [J] confirm that with the privacy review. Hosted check passed.
 
 ## 7. Legal and policy [J] — get these reviewed; this list is not legal advice
 
 - [x] [D] Drafts written to match what the app actually does and linked in the site footer: `public/buyer-protection.html`, `public/terms.html`, `public/privacy.html`. Each carries a visible "draft for review" banner.
+- [x] [D] First-pass legal review of the three drafts done and wording fixed (20 Nov): see `LEGAL_REVIEW.md` for the biggest risks (payment services, Online Safety Act, HMRC platform reporting, private-seller rule), new development tasks and the questions for the adviser.
 - [ ] [J] Have the three drafts reviewed by a legal adviser and fill in the [bracketed] details (company, addresses, retention periods, liability wording, return postage). Remove the draft banners only then. Prohibited-items and counterfeit-reporting wording is in the terms; expand if the adviser recommends.
 - [ ] HMRC digital-platform reporting: UK platforms must collect and report seller details and earnings. Stripe onboarding collects most of the identity data; reporting remains Relofted's duty.
 - [ ] Online Safety Act: private messaging between users brings an illegal-content risk assessment duty.
@@ -159,7 +160,8 @@ Sandbox connected 17 Nov. Verified against Stripe: checkout creation (correct to
 - [x] Photos are cached privately in the viewer's browser for a day (a replaced photo gets a new address). Still served through the app server; move to signed storage links only if traffic makes it necessary.
 - [x] Search matches every word across name, brand and description ("Ping driver" now works).
 - [x] Condition and maximum-price filters on browse, saved clubs and my listings.
-- [ ] Remove "Development preview" banners and example listings from the production build.
+- [x] [D] Preview notices and example listings disappear by themselves once the site runs with live payment keys (19 Nov): no "Development preview" strip, no "View examples" tab, a plain footer line. Stale wording removed ("Buying is coming later", "during this preview"). Tested at the settings level; **the live appearance has not been seen in a browser**, because that needs live keys. Check it at GO_LIVE step 5.
+- [ ] [J] Trading company (Companies House) and business bank account: neither exists yet (19 Nov). Stripe live mode, and so the launch date, waits on these.
 - [x] Phone layout checked by screenshot at 390px: header, filters, listing card, policy pages. Orders show the item photo.
 - [ ] Full accessibility pass (keyboard-only use, screen reader, contrast) and a slow-network check.
 - [ ] Rate limiter is in-memory: fine for one instance, revisit before scaling out.

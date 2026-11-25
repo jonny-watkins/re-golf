@@ -356,8 +356,7 @@ async function loadListings() {
     cards = data.listings;
     total = data.total;
     renderCards();
-    if (view === 'mine')
-      message('market-message', 'Your saved listings, including archived items. Buying is coming later.');
+    if (view === 'mine') message('market-message', 'Your listings, including sold and archived items.');
   } catch (error) {
     if (request !== requestNumber) return;
     cards = [];
@@ -410,7 +409,9 @@ function showListing(item: Card, canBuy: boolean | null) {
   el('listing-dialog-subtitle').textContent = current.sample
     ? 'Example listing · not for sale'
     : `${current.category} · ${current.status}`;
-  el('dialog-location').textContent = `Seller location: ${current.location}`;
+  el('dialog-location').textContent = current.sample
+    ? `Seller location: ${current.location}`
+    : `Private seller · ${current.location}`;
   el('seller-rating').textContent = '';
   if (!current.sample) {
     const shown = current.id;
@@ -453,6 +454,8 @@ function showListing(item: Card, canBuy: boolean | null) {
   el('owner-actions').hidden = current.sample || current.seller_id !== session?.user.id || current.status !== 'active';
   el('message-seller').hidden =
     !!current.sample || current.seller_id === session?.user.id || current.status !== 'active';
+  el('report-listing').hidden =
+    !configured || !!current.sample || current.seller_id === session?.user.id || current.status !== 'active';
   const own = current.seller_id === session?.user.id;
   const onSale = orders.enabled && !current.sample && current.status === 'active';
   const buyable = onSale && !own && canBuy !== false;
@@ -470,8 +473,8 @@ function showListing(item: Card, canBuy: boolean | null) {
     el('estimate-note').textContent =
       onSale && canBuy === false
         ? own
-          ? 'Buyers cannot buy this yet. Open Orders and choose "Set up payouts" so that you can be paid.'
-          : 'The seller has not finished setting up payments, so this item cannot be bought yet. You can save it or message the seller.'
+          ? 'Buyers cannot buy this yet. Open Orders to finish setting up: payouts, and tax details if asked for.'
+          : 'The seller has not finished setting up their account, so this item cannot be bought yet. You can save it or message the seller.'
         : holdNote;
   message('listing-message', '');
   if (!listingDialog.open) listingDialog.showModal();
@@ -564,6 +567,9 @@ function openSell(item?: Card) {
   existingPhotos = item ? sortedPhotos(item).map(photo => ({ ...photo })) : [];
   sellForm.reset();
   el('sell-dialog-title').textContent = item ? 'Edit your listing' : 'List a club';
+  // New listings carry the private-seller declaration (terms section 4); edits do not need it again.
+  el('private-seller-line').hidden = Boolean(item);
+  el<HTMLInputElement>('private-seller').required = !item;
   if (item)
     for (const [name, value] of Object.entries({
       name: item.name,
@@ -705,15 +711,61 @@ el('checkout-button').addEventListener('click', async () => {
       ]
         .map(([label, pence]) => `<div>${label}: <strong>${pounds(pence as number)}</strong></div>`)
         .join('');
+      el('price-breakdown').insertAdjacentHTML(
+        'beforeend',
+        `<p class="estimate-note">You are buying from a private seller, so the 14-day right to cancel and shop quality guarantees do not apply. You are covered by <a href="/buyer-protection.html" target="_blank" rel="noopener">Relofted buyer protection</a> instead.</p>
+        <label class="confirm-line"><input id="protection-start" type="checkbox"> <span>I want Relofted buyer protection to start as soon as I pay. If the order is cancelled or I am refunded, I get the fee back.</span></label>`,
+      );
       quotedListing = id;
       buy.textContent = `Pay ${pounds(quote.total_pence)} securely`;
     } else {
+      const agreed = document.querySelector<HTMLInputElement>('#protection-start');
+      if (!agreed?.checked) {
+        message('listing-message', 'Tick the box to confirm buyer protection, then pay.');
+        agreed?.focus();
+        return;
+      }
       await orders.buy(id);
     }
   } catch (error) {
     message('listing-message', errorMessage(error));
   } finally {
     buy.disabled = false;
+  }
+});
+// Reporting a listing (counterfeit, stolen, misleading and so on). Signed-in members only.
+const reportDialog = el<HTMLDialogElement>('listing-report-dialog');
+let reportingListing = '';
+el('report-listing').addEventListener('click', () => {
+  if (!current) return;
+  if (!session) {
+    listingDialog.close();
+    openAuth();
+    return;
+  }
+  reportingListing = current.id;
+  el<HTMLFormElement>('listing-report-form').reset();
+  message('listing-report-message', '');
+  reportDialog.showModal();
+});
+el('listing-report-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const send = el('listing-report-form').querySelector<HTMLButtonElement>('[type=submit]')!;
+  send.disabled = true;
+  try {
+    await api(`/api/listings/${reportingListing}/report`, {
+      method: 'POST',
+      body: JSON.stringify({
+        reason: el<HTMLSelectElement>('listing-report-reason').value,
+        details: el<HTMLTextAreaElement>('listing-report-details').value.trim(),
+      }),
+    });
+    reportDialog.close();
+    message('listing-message', 'Thank you. Your report has been sent to the Relofted team.');
+  } catch (error) {
+    message('listing-report-message', errorMessage(error));
+  } finally {
+    send.disabled = false;
   }
 });
 el('message-seller').addEventListener('click', () => {
@@ -792,7 +844,9 @@ sellForm.addEventListener('submit', async event => {
   try {
     const result = await api<{ listing: Listing }>(editingId ? `/api/listings/${editingId}` : '/api/listings', {
       method: editingId ? 'PUT' : 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify(
+        editingId ? input : { ...input, private_seller: el<HTMLInputElement>('private-seller').checked },
+      ),
     });
     editingId = result.listing.id; // Retain the ID on partial upload failure; retry updates instead of duplicating the listing.
     existingPhotos = sortedPhotos(result.listing);
@@ -937,9 +991,27 @@ async function initialise() {
       photosEnabled: boolean;
       listingDetailsEnabled: boolean;
       paymentsEnabled?: boolean;
+      testMode?: boolean;
       pricing?: { feeFixedPence: number; feeBps: number; feeMinPence?: number; deliveryPence: number } | null;
+      company?: { name: string; number: string; office: string };
     }>('/api/config');
     orders.configure(Boolean(config.paymentsEnabled));
+    // The real site (live payments) shows no preview notices and no example listings.
+    const live = config.testMode === false;
+    el('preview-notice').hidden = live;
+    el('example-listings').hidden = live;
+    el('footer-note').textContent = live
+      ? 'Relofted. Payments are held until your item arrives and you have checked it.'
+      : 'Relofted development preview. Payments run in test mode: no real money moves. Example listings are labelled and kept separate from seller listings.';
+    // Trading disclosures: the company's name, and its number and registered office once set.
+    if (config.company)
+      el('company-line').textContent = [
+        `${config.company.name}, registered in England and Wales`,
+        config.company.number && `Company number ${config.company.number}`,
+        config.company.office && `Registered office: ${config.company.office}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
     pricing = config.pricing || null;
     configured = config.configured;
     photosEnabled = config.photosEnabled;
