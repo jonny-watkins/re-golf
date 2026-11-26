@@ -17,6 +17,11 @@ export type OrderRow = {
   checkout_ref: string | null;
   payment_ref: string | null;
   transfer_ref?: string | null;
+  /** Set when the buyer accepted a partial refund: the part of the item price given back. */
+  partial_item_pence?: number | null;
+  /** What the buyer gets back after a partial refund (that amount plus the same share of the fee). */
+  partial_refund_pence?: number | null;
+  partial_refund_ref?: string | null;
 };
 export type Address = { name: string; line1: string; line2: string | null; city: string; postcode: string };
 export type PaymentEvent = { id: string } & (
@@ -33,8 +38,11 @@ export type Payments = {
   expireCheckout(checkoutRef: string): Promise<void>;
   /** Throws when the signature does not match. */
   parseEvent(rawBody: Buffer, signature: string): PaymentEvent;
+  /** Refunds the whole payment. */
   refund(order: OrderRow): Promise<string>;
-  /** Pays the seller the item price plus the delivery charge they covered. */
+  /** Refunds the agreed part of the payment when the buyer accepted a partial refund. */
+  partialRefund(order: OrderRow): Promise<string>;
+  /** Pays the seller the item price plus the delivery charge they covered, less any partial refund. */
   transfer(order: OrderRow, account: string): Promise<string>;
   createSellerAccount(sellerId: string, email: string | undefined): Promise<string>;
   onboardingLink(account: string, origin: string): Promise<string>;
@@ -46,8 +54,8 @@ export type Payments = {
   accountReady(account: string): Promise<boolean>;
 };
 
-export const sellerAmount = (order: Pick<OrderRow, 'item_pence' | 'delivery_pence'>) =>
-  order.item_pence + order.delivery_pence;
+export const sellerAmount = (order: Pick<OrderRow, 'item_pence' | 'delivery_pence' | 'partial_item_pence'>) =>
+  order.item_pence + order.delivery_pence - (order.partial_item_pence || 0);
 
 /**
  * Stripe Connect, "separate charges and transfers": the buyer pays the platform
@@ -168,6 +176,19 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
       const refund = await stripe.refunds.create(
         { payment_intent: order.payment_ref, metadata: { order_id: order.id } },
         { idempotencyKey: `refund-${order.id}` },
+      );
+      return refund.id;
+    },
+    async partialRefund(order) {
+      if (!order.payment_ref) throw new Error('Order has no payment to refund');
+      if (!order.partial_refund_pence) throw new Error('Order has no partial refund agreed');
+      const refund = await stripe.refunds.create(
+        {
+          payment_intent: order.payment_ref,
+          amount: order.partial_refund_pence,
+          metadata: { order_id: order.id, kind: 'partial' },
+        },
+        { idempotencyKey: `partial-refund-${order.id}` },
       );
       return refund.id;
     },

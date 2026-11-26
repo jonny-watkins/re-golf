@@ -24,6 +24,8 @@ const data = {
   release_at: soon(2),
   return_by: soon(5),
   return_tracking: 'Evri H00ABC123456',
+  offer_pence: 4000,
+  partial_refund_pence: 4110,
 };
 const templates = [
   'order_paid',
@@ -36,6 +38,12 @@ const templates = [
   'order_issue',
   'return_requested',
   'return_posted',
+  'return_label',
+  'partial_offered',
+  'partial_declined',
+  'partial_accepted_buyer',
+  'partial_accepted_seller',
+  'partial_refunded',
   'return_expired',
   'order_refunding',
   'order_refunded',

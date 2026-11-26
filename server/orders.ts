@@ -12,8 +12,28 @@ type Authenticate = (req: Request) => Promise<{ db: SupabaseClient; user: User }
 const orderColumns =
   'id,listing_id,buyer_id,seller_id,title,item_pence,fee_pence,delivery_pence,total_pence,status,funds,expires_at,paid_at,dispatch_by,dispatched_at,tracking,delivered_at,release_at,completed_at,issue,created_at';
 const returnColumns = ',return_address,return_by,return_tracking,return_posted_at,return_escalated_at';
+const partialColumns = ',partial_offer_pence,partial_item_pence,partial_refund_pence,return_label_at';
 // Settling a reported problem: these go to order_return, the rest to order_action.
-const returnActions = ['withdraw', 'refund', 'request_return', 'return_posted', 'escalate'];
+const returnActions = [
+  'withdraw',
+  'refund',
+  'request_return',
+  'return_posted',
+  'escalate',
+  'offer_partial',
+  'accept_partial',
+  'decline_partial',
+];
+
+/** A prepaid return label: a PDF or a PNG/JPEG image (some carriers give a QR code to show instead). */
+export const maxLabelBytes = 2 * 1024 * 1024;
+export function labelType(bytes: Buffer) {
+  if (bytes.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  return null;
+}
+const labelExtension: Record<string, string> = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg' };
 
 // The database functions raise short, user-safe messages with these codes.
 const statusByCode: Record<string, number> = {
@@ -153,7 +173,15 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
   const swept = must(await admin.rpc('order_sweep'), 'Order sweep') as Record<string, number>;
   const columns =
     'id,listing_id,buyer_id,seller_id,title,item_pence,fee_pence,delivery_pence,total_pence,status,funds,created_at,expires_at,checkout_ref,payment_ref';
-  const result = { ...swept, reversed: 0, refunded: 0, released: 0, awaiting_payout_setup: 0, failed: 0 };
+  const result = {
+    ...swept,
+    reversed: 0,
+    refunded: 0,
+    partially_refunded: 0,
+    released: 0,
+    awaiting_payout_setup: 0,
+    failed: 0,
+  };
   // Payouts being taken back come first: a refund may be waiting on the money returning.
   const reversals = must(
     await admin
@@ -194,10 +222,26 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
       console.error('Refund failed for order', order.id, error instanceof Error ? error.message : '');
     }
   }
-  const releases = must(
-    await admin.from('orders').select(columns).eq('funds', 'release_due').order('updated_at').limit(50),
-    'Release queue',
-  ) as OrderRow[];
+  const releaseQueue = (select: string) =>
+    admin.from('orders').select(select).eq('funds', 'release_due').order('updated_at').limit(50);
+  // The partial refund columns arrive with a later migration; until then there are none.
+  let queued = await releaseQueue(columns + ',partial_item_pence,partial_refund_pence,partial_refund_ref');
+  if (queued.error && missing(queued.error)) queued = await releaseQueue(columns);
+  const releases = must(queued, 'Release queue') as unknown as OrderRow[];
+  // A partial refund the buyer accepted goes back to them first, whether or not the seller can be
+  // paid yet. The seller is only paid once it has been made.
+  for (const order of releases) {
+    if (!order.partial_refund_pence || order.partial_refund_ref) continue;
+    try {
+      const ref = await payments.partialRefund(order);
+      must(await admin.rpc('order_partial_refunded', { p_order: order.id, p_ref: ref }), 'Partial refund record');
+      order.partial_refund_ref = ref;
+      result.partially_refunded++;
+    } catch (error) {
+      result.failed++;
+      console.error('Partial refund failed for order', order.id, error instanceof Error ? error.message : '');
+    }
+  }
   if (releases.length) {
     const accounts = must(
       await admin
@@ -226,6 +270,7 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
       accountBySeller.set(row.seller_id, row.provider_account);
     }
     for (const order of releases) {
+      if (order.partial_refund_pence && !order.partial_refund_ref) continue; // retried next run
       const account = accountBySeller.get(order.seller_id);
       if (!account) {
         result.awaiting_payout_setup++;
@@ -265,8 +310,9 @@ export function orderRoutes(
     const { db, user } = await authenticate(req);
     const list = (columns: string) =>
       db.from('orders').select(columns).order('created_at', { ascending: false }).limit(50);
-    // The return columns arrive with a later migration; until then orders load without them.
-    let found = await list(orderColumns + returnColumns);
+    // Columns from later migrations; until they are applied, orders load without them.
+    let found = await list(orderColumns + returnColumns + partialColumns);
+    if (found.error?.code === '42703') found = await list(orderColumns + returnColumns);
     if (found.error?.code === '42703') found = await list(orderColumns);
     const orders = check(found) as unknown as { id: string }[];
     // Row-level security returns an address only to the buyer, or to the seller while they need to post.
@@ -397,6 +443,59 @@ export function orderRoutes(
     );
     if (!found) throw new HttpError(404, 'Photo not found.');
     await sendIssuePhoto(admin, id, photo, res);
+  });
+  // A prepaid return label from the seller, so the buyer does not pay to send the item back.
+  app.post(
+    '/api/orders/:id/return-label',
+    issuePhotoLimit,
+    async (req, res, next) => {
+      // Checked before the upload is read, so strangers cannot make the server receive files.
+      const { db, user } = await authenticate(req);
+      const id = z.uuid().parse(req.params.id);
+      const order = check(await db.from('orders').select('seller_id,status').eq('id', id).maybeSingle()) as {
+        seller_id: string;
+        status: string;
+      } | null;
+      if (!order) throw new HttpError(404, 'Order not found.');
+      if (order.seller_id !== user.id) throw new HttpError(403, 'Only the seller can add a return label.');
+      if (order.status !== 'disputed') throw new HttpError(409, 'This order has no open problem.');
+      if (!req.is('application/octet-stream'))
+        throw new HttpError(415, 'Send the label bytes as application/octet-stream.');
+      res.locals.label = { id, user: user.id };
+      next();
+    },
+    express.raw({ type: 'application/octet-stream', limit: maxLabelBytes }),
+    async (req, res) => {
+      const { id, user } = res.locals.label as { id: string; user: string };
+      const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      const type = bytes.length ? labelType(bytes) : null;
+      if (!type) throw new HttpError(400, 'Choose the return label as a PDF, PNG or JPEG file up to 2 MB.');
+      const saved = await admin.rpc('attach_return_label', {
+        p_order: id,
+        p_user: user,
+        p_type: type,
+        p_bytes: '\\x' + bytes.toString('hex'),
+      });
+      if (saved.error && missing(saved.error)) throw new HttpError(503, 'Return labels are not available yet.');
+      res.status(201).json({ order: check(saved) });
+    },
+  );
+  app.get('/api/orders/:id/return-label', async (req, res) => {
+    const { db } = await authenticate(req);
+    const id = z.uuid().parse(req.params.id);
+    // Row-level security returns the order only to its buyer and seller.
+    const order = check(await db.from('orders').select('id').eq('id', id).maybeSingle());
+    if (!order) throw new HttpError(404, 'Order not found.');
+    const found = await admin.from('order_return_labels').select('content_type,bytes').eq('order_id', id).maybeSingle();
+    if (found.error && !missing(found.error)) throw new HttpError(503, 'The label could not be loaded.');
+    const label = found.data as { content_type: string; bytes: string } | null;
+    if (!label) throw new HttpError(404, 'There is no return label for this order.');
+    res.set('Cache-Control', 'private, no-store');
+    res.set(
+      'Content-Disposition',
+      `attachment; filename="relofted-return-label.${labelExtension[label.content_type]}"`,
+    );
+    res.type(label.content_type).send(Buffer.from(label.bytes.replace(/^\\x/, ''), 'hex'));
   });
   app.post('/api/orders/quote', async (req, res) => {
     const { db } = await authenticate(req);

@@ -25,6 +25,10 @@ type Order = {
   return_tracking?: string | null;
   return_posted_at?: string | null;
   return_escalated_at?: string | null;
+  partial_offer_pence?: number | null;
+  partial_item_pence?: number | null;
+  partial_refund_pence?: number | null;
+  return_label_at?: string | null;
 };
 type IssuePhoto = { id: string; order_id: string; uploader_id: string };
 type Address = { order_id: string; name: string; line1: string; line2: string | null; city: string; postcode: string };
@@ -184,14 +188,28 @@ export function setupOrders(
           return buying
             ? 'You have posted the item back. You are refunded in full when the seller confirms it has arrived, or automatically if they do not respond once it has had time to arrive.'
             : 'The buyer has posted the item back. When it arrives, check it and confirm below so the buyer is refunded. If it does not arrive or is not what you sent, ask Relofted to decide. If you do neither, the buyer is refunded automatically.';
-        if (order.return_by)
+        if (order.return_by) {
+          if (buying)
+            return order.return_label_at
+              ? `The seller has asked for the item back and paid for the return. Download the prepaid label below, attach it to the parcel, post it by ${when(order.return_by)} and enter the tracking number. If you do not, the seller is paid.`
+              : `The seller has asked for the item back. Post it to the return address below with a tracked service by ${when(order.return_by)} and enter the tracking number. Return postage is paid by you, unless the seller adds a prepaid label here. If you do not post it in time, the seller is paid.`;
+          return order.return_label_at
+            ? `You asked for the item back and added a prepaid return label. The buyer must post it by ${when(order.return_by)}, or the problem is closed and you are paid.`
+            : `You asked for the item back. The buyer pays the return postage unless you add a prepaid return label below. They must post it with tracking by ${when(order.return_by)}, or the problem is closed and you are paid.`;
+        }
+        if (order.partial_offer_pence) {
+          const offer = order.partial_offer_pence;
+          const back = offer + Math.round((order.fee_pence * offer) / order.item_pence);
           return buying
-            ? `The seller has asked for the item back. Post it to the return address below with a tracked service by ${when(order.return_by)} and enter the tracking number. Return postage is paid by you. If you do not, the seller is paid.`
-            : `You asked for the item back. The buyer must post it with tracking by ${when(order.return_by)}, or the problem is closed and you are paid.`;
+            ? `The seller has offered a partial refund: you keep the item and get ${money(back)} back (${money(offer)} of the item price plus the same share of the buyer protection fee). Accept or decline below.`
+            : `You offered a partial refund of ${money(offer)}. If the buyer accepts, they keep the item and you are paid ${money(order.item_pence + order.delivery_pence - offer)}.`;
+        }
         return buying
-          ? 'You reported a problem, so the payment is frozen. The seller can refund you or ask for the item back first. If you cannot agree, ask Relofted to decide.'
-          : 'The buyer reported a problem, so the payment is frozen. Refund the buyer, or ask for the item back first. If you cannot agree, ask Relofted to decide.';
+          ? 'You reported a problem, so the payment is frozen. The seller can refund you in full, offer a partial refund, or ask for the item back first. If you cannot agree, ask Relofted to decide.'
+          : 'The buyer reported a problem, so the payment is frozen. Refund the buyer in full, offer a partial refund so they keep the item, or ask for the item back first. If you cannot agree, ask Relofted to decide.';
       case 'completed':
+        if (buying && order.partial_refund_pence)
+          return `Complete. You kept the item and agreed a partial refund of ${money(order.partial_refund_pence)}, which goes back to your original payment method.`;
         if (buying) return 'Complete. Thank you for buying on Relofted.';
         if (order.funds === 'released') return 'Complete. Your payment has been sent to your payout account.';
         return payoutsEnabled
@@ -235,7 +253,9 @@ export function setupOrders(
       'p',
       buying
         ? `Item ${money(order.item_pence)} + buyer protection ${money(order.fee_pence)} + tracked delivery ${money(order.delivery_pence)} = ${money(order.total_pence)}`
-        : `You receive ${money(order.item_pence + order.delivery_pence)} (item ${money(order.item_pence)} + postage ${money(order.delivery_pence)})`,
+        : order.partial_item_pence
+          ? `You receive ${money(order.item_pence + order.delivery_pence - order.partial_item_pence)} (item ${money(order.item_pence)} + postage ${money(order.delivery_pence)} − partial refund ${money(order.partial_item_pence)})`
+          : `You receive ${money(order.item_pence + order.delivery_pence)} (item ${money(order.item_pence)} + postage ${money(order.delivery_pence)})`,
       'order-amounts',
     );
     tracked(row, 'Tracking', order.tracking);
@@ -365,6 +385,25 @@ export function setupOrders(
     if (order.status === 'disputed' && order.funds === 'held' && order.return_escalated_at !== undefined) {
       const decided = Boolean(order.return_escalated_at);
       if (buying) {
+        if (order.partial_offer_pence) {
+          const offer = order.partial_offer_pence;
+          const back = offer + Math.round((order.fee_pence * offer) / order.item_pence);
+          button(actions, `Accept ${money(back)} and keep the item`, act(order, 'accept_partial'), true);
+          button(actions, 'Decline the offer', act(order, 'decline_partial'));
+        }
+        if (order.return_label_at && order.return_by && !order.return_posted_at) {
+          const link = add(actions, 'a', 'Download prepaid return label', 'button button-dark');
+          link.hidden = true;
+          // The time in the address makes a replaced label download fresh rather than from the cache.
+          void photoUrl(`/api/orders/${order.id}/return-label?v=${encodeURIComponent(order.return_label_at)}`).then(
+            url => {
+              if (!url) return;
+              link.href = url;
+              link.download = 'relofted-return-label';
+              link.hidden = false;
+            },
+          );
+        }
         if (order.return_by && !order.return_posted_at)
           prompted(actions, order, 'return_posted', 'I have posted it back', 'Carrier and tracking number', 6, true);
         if (!order.return_posted_at)
@@ -382,6 +421,39 @@ export function setupOrders(
           },
           Boolean(order.return_posted_at),
         );
+        if (!order.return_by && !decided && order.partial_offer_pence !== undefined) {
+          const input = add(actions, 'input');
+          input.type = 'number';
+          input.min = '0.01';
+          input.step = '0.01';
+          input.max = ((order.item_pence - 1) / 100).toFixed(2);
+          input.placeholder = 'Amount in £';
+          input.hidden = true;
+          input.setAttribute('aria-label', 'Partial refund amount in pounds');
+          button(
+            actions,
+            order.partial_offer_pence ? 'Change partial refund offer' : 'Offer a partial refund',
+            async () => {
+              if (input.hidden) {
+                input.hidden = false;
+                input.focus();
+                status(
+                  `Enter how much of the ${money(order.item_pence)} item price to give back. The buyer keeps the item if they accept. Then press the button again.`,
+                );
+                return;
+              }
+              const pence = Math.round(Number(input.value) * 100);
+              if (!Number.isFinite(pence) || pence < 1 || pence >= order.item_pence) {
+                status(
+                  `Enter an amount above £0 and below ${money(order.item_pence)}. To give everything back, refund in full.`,
+                );
+                input.focus();
+                return;
+              }
+              await act(order, 'offer_partial', String(pence))();
+            },
+          );
+        }
         if (!order.return_by && !decided)
           prompted(
             actions,
@@ -391,6 +463,47 @@ export function setupOrders(
             'Name and full address to send it back to',
             10,
           );
+        // The seller may pay for the return by giving the buyer a prepaid label.
+        if (order.return_by && !order.return_posted_at && !decided && order.return_label_at !== undefined) {
+          const label = add(
+            actions,
+            'label',
+            order.return_label_at
+              ? 'Prepaid return label added. Replace it '
+              : 'Pay for the return: add a prepaid return label (PDF, PNG or JPEG) ',
+            'issue-photo-add',
+          );
+          const input = add(label, 'input');
+          input.type = 'file';
+          input.accept = 'application/pdf,image/png,image/jpeg';
+          input.addEventListener('change', async () => {
+            const file = input.files?.[0];
+            if (!file || busy) return;
+            if (!file.size || file.size > 2 * 1024 * 1024) {
+              status('Choose the label as a PDF, PNG or JPEG file up to 2 MB.');
+              input.value = '';
+              return;
+            }
+            busy = true;
+            input.disabled = true;
+            status('Uploading label…');
+            try {
+              await api(`/api/orders/${order.id}/return-label`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/octet-stream' },
+                body: file,
+              });
+              status('Return label added. The buyer has been told it is there.');
+              await load();
+            } catch (error) {
+              status(message(error));
+              input.disabled = false;
+              input.value = '';
+            } finally {
+              busy = false;
+            }
+          });
+        }
       }
       if (!decided)
         prompted(actions, order, 'escalate', 'Ask Relofted to decide', 'What do you need Relofted to decide?', 1);

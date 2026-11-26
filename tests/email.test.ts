@@ -16,6 +16,8 @@ const data = {
   conversation_id: 'c-1',
   return_by: '2026-11-27T10:00:00Z',
   return_tracking: 'Evri H00ABC123456',
+  offer_pence: 2000,
+  partial_refund_pence: 2114,
 };
 const templates = [
   'order_paid',
@@ -28,6 +30,12 @@ const templates = [
   'order_issue',
   'return_requested',
   'return_posted',
+  'return_label',
+  'partial_offered',
+  'partial_declined',
+  'partial_accepted_buyer',
+  'partial_accepted_seller',
+  'partial_refunded',
   'return_expired',
   'order_refunding',
   'order_refunded',
@@ -52,6 +60,8 @@ test('every queued template renders a subject, the item, and a link back to the 
   assert.match(renderEmail('order_posted', data, origin)!.text, /Tracking: Royal Mail RM123456789GB/);
   assert.match(renderEmail('return_requested', data, origin)!.subject, /back by Friday 27 November/);
   assert.match(renderEmail('return_posted', data, origin)!.text, /Tracking: Evri H00ABC123456/);
+  assert.match(renderEmail('partial_offered', data, origin)!.text, /partial refund of £20\.00/);
+  assert.match(renderEmail('partial_accepted_buyer', data, origin)!.text, /£21\.14 is being refunded/);
 });
 
 test('email settings are all-or-nothing', () => {

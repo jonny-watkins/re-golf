@@ -77,15 +77,49 @@ export function renderEmail(
     case 'order_issue':
       return wrap(`The buyer reported a problem with ${title}`, [
         `The buyer has reported a problem with ${title}. Payment is paused until it is settled.`,
-        `On your Orders screen you can refund the buyer, or ask for the item back first: you are not asked to refund until it has been returned. You can talk to the buyer in Messages, and ask Relofted to decide if you cannot agree.`,
+        `On your Orders screen you can refund the buyer in full, offer a partial refund so they keep the item, or ask for the item back first: you are not asked to refund until it has been returned. You can talk to the buyer in Messages, and ask Relofted to decide if you cannot agree.`,
         `Your sale: ${orders}`,
       ]);
     case 'return_requested':
       return wrap(`Send ${title} back by ${day(data.return_by)}`, [
         `The seller has asked for ${title} to be returned before you are refunded.`,
-        `Post it with a tracked service by ${day(data.return_by)} to the address on your Orders screen, then enter the carrier and tracking number there. Return postage is paid by you.`,
+        `Post it with a tracked service by ${day(data.return_by)} to the address on your Orders screen, then enter the carrier and tracking number there. Return postage is paid by you, unless the seller adds a prepaid return label to your order.`,
         `If it is not marked as posted by then, the problem is closed and the seller is paid.`,
         `Return address and next steps: ${orders}`,
+      ]);
+    case 'return_label':
+      return wrap(`Free return label for ${title}`, [
+        `The seller has paid for the return postage of ${title} and added a prepaid return label to your order.`,
+        `Download it from your Orders screen, attach it to the parcel and post it by ${day(data.return_by)}, then enter the tracking number there.`,
+        `Your order: ${orders}`,
+      ]);
+    case 'partial_offered':
+      return wrap(`Partial refund offer for ${title}`, [
+        `The seller has offered you a partial refund of ${money(data.offer_pence)} on ${title}, and you keep the item. You would also get back the same share of the buyer protection fee.`,
+        `Accept or decline the offer on your Orders screen. If you decline, the problem stays open: the seller can still refund you in full or ask for the item back, and you can ask Relofted to decide.`,
+        `Your order: ${orders}`,
+      ]);
+    case 'partial_declined':
+      return wrap(`Partial refund declined: ${title}`, [
+        `The buyer has declined your partial refund offer for ${title}, so the problem is still open and payment stays paused.`,
+        `On your Orders screen you can make a different offer, refund in full, or ask for the item back. You can also ask Relofted to decide.`,
+        `Your sale: ${orders}`,
+      ]);
+    case 'partial_accepted_buyer':
+      return wrap(`Partial refund agreed for ${title}`, [
+        `You accepted the seller's partial refund for ${title}. ${money(data.partial_refund_pence)} is being refunded to your original payment method, including your share of the buyer protection fee. Banks usually take 5 to 10 days to show it.`,
+        `Your order: ${orders}`,
+      ]);
+    case 'partial_accepted_seller':
+      return wrap(`Partial refund accepted: ${title}`, [
+        `The buyer accepted your partial refund of ${money(data.offer_pence)} for ${title}, so the sale is complete and the buyer keeps the item.`,
+        `You will receive ${money(data.seller_pence)}. If you have not set up payouts yet, do that on your Orders screen to receive your money.`,
+        `Your sale: ${orders}`,
+      ]);
+    case 'partial_refunded':
+      return wrap(`Partial refund sent for ${title}`, [
+        `We have refunded ${money(data.partial_refund_pence)} for ${title} to your original payment method.`,
+        `Your order: ${orders}`,
       ]);
     case 'return_posted':
       return wrap(`${title} is on its way back to you`, [

@@ -259,6 +259,11 @@ test('settlement refunds and releases what the database has decided, and nothing
       moved.push(`refund ${o.id} ${o.total_pence}`);
       return 're_' + o.id;
     },
+    partialRefund: async (o: OrderRow) => {
+      if (o.id === 'partial-broken') throw new Error('provider unavailable');
+      moved.push(`partial refund ${o.id} ${o.partial_refund_pence}`);
+      return 're_p_' + o.id;
+    },
     transfer: async (o: OrderRow, account: string) => {
       if (o.id === 'broken') throw new Error('provider unavailable');
       moved.push(`transfer ${o.id} ${sellerAmount(o)} ${account}`);
@@ -275,6 +280,12 @@ test('settlement refunds and releases what the database has decided, and nothing
       order('pending-account', { seller_id: 's3' }),
       order('missed-webhook', { seller_id: 's4' }),
       order('clawback', { funds: 'reversal_due', status: 'disputed', transfer_ref: 'tr_old' }),
+      // The buyer accepted £20 back: refunded first (with their share of the fee), then the seller is paid the rest.
+      order('partial', { partial_item_pence: 2000, partial_refund_pence: 2114 }),
+      // A partial refund that fails is retried, and the seller is not paid until it succeeds.
+      order('partial-broken', { partial_item_pence: 2000, partial_refund_pence: 2114 }),
+      // Already refunded on an earlier run whose payout failed: not refunded twice.
+      order('partial-done', { partial_item_pence: 2000, partial_refund_pence: 2114, partial_refund_ref: 're_old' }),
     ],
     seller_accounts: [
       { seller_id: 's1', provider_account: 'acct_1', payouts_enabled: true },
@@ -288,20 +299,33 @@ test('settlement refunds and releases what the database has decided, and nothing
   assert.deepEqual(moved, [
     'reverse clawback tr_old',
     'refund refund 11165',
+    'partial refund partial 2114',
     'transfer ready 10595 acct_1',
     'transfer missed-webhook 10595 acct_4',
+    'transfer partial 8595 acct_1',
+    'transfer partial-done 8595 acct_1',
   ]);
   assert.deepEqual(
-    [result.reversed, result.refunded, result.released, result.awaiting_payout_setup, result.failed],
-    [1, 1, 2, 2, 1],
+    [
+      result.reversed,
+      result.refunded,
+      result.partially_refunded,
+      result.released,
+      result.awaiting_payout_setup,
+      result.failed,
+    ],
+    [1, 1, 1, 4, 2, 2],
   );
   assert.deepEqual(admin.calls, [
     { rpc: 'order_sweep' },
     { rpc: 'order_clawback', p_action: 'reversed', p_order: 'clawback', p_ref: 'trr_clawback', p_refund: false },
     { rpc: 'order_system', p_action: 'refunded', p_order: 'refund', p_ref: 're_refund', p_event: null },
+    { rpc: 'order_partial_refunded', p_order: 'partial', p_ref: 're_p_partial' },
     { table: 'seller_accounts', update: { payouts_enabled: true }, matched: 1 },
     { rpc: 'order_system', p_action: 'released', p_order: 'ready', p_ref: 'tr_ready', p_event: null },
     { rpc: 'order_system', p_action: 'released', p_order: 'missed-webhook', p_ref: 'tr_missed-webhook', p_event: null },
+    { rpc: 'order_system', p_action: 'released', p_order: 'partial', p_ref: 'tr_partial', p_event: null },
+    { rpc: 'order_system', p_action: 'released', p_order: 'partial-done', p_ref: 'tr_partial-done', p_event: null },
   ]);
 });
 

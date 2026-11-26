@@ -109,7 +109,7 @@ Sandbox connected 17 Nov. Verified against Stripe: checkout creation (correct to
 - [x] [J] Migration `20261118100000_order_returns.sql` applied to the development database (18 Nov).
 - [x] [D] Return flow added to `npm run test:orders:live` (18/18 pass).
 - [x] [D] Return flow clicked through in a real (headless Edge) browser on the preview as buyer and seller (18 Nov): seller asks for the item back, buyer sees the return address and deadline and posts with tracking, seller confirms, buyer refunded in full through Stripe. `npm run test:returns:browser`.
-- [ ] [J] Return postage is paid by the buyer in every case (Vinted's rule). Confirm with the policy review, especially for items not as described.
+- [x] [D] Returns: the buyer pays return postage unless the seller uploads a prepaid return label; sellers can also offer a partial refund that the buyer accepts or declines (built 26 Nov 2026). [A] to confirm the default is fair for items not as described (LEGAL_REVIEW.md 4.4).
 - [x] [D] Photos with a problem report (19 Nov): while a problem is open the buyer and the seller can each add up to four photos; they are stored privately and shown only to the two of them and to support (order details on the Support screen). Database rules tested (`tests/issue-photos-unread.test.ts`). Checked in a browser on the preview (19 Nov, `npm run test:returns:browser`): the buyer adds a photo, the seller sees it, a stranger cannot fetch it.
 - [x] [J] Migration `20261119100000_issue_photos_and_unread.sql` applied to the development database (19 Nov, pasted into the SQL Editor).
 - [ ] [D] Delete problem photos a set time after the order is settled (retention), with the delivery addresses.

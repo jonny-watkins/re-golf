@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
+import { labelType } from '../server/orders';
+
+test('return labels are recognised by their contents, not their name', () => {
+  assert.equal(labelType(Buffer.from('%PDF-1.7\n...')), 'application/pdf');
+  assert.equal(labelType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])), 'image/png');
+  assert.equal(labelType(Buffer.from([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg');
+  for (const other of ['<html><script>', 'GIF89a', '%PD', '']) assert.equal(labelType(Buffer.from(other)), null, other);
+});
 
 test('a reported problem is settled by refund, tracked return, withdrawal or support', async t => {
   const db = new PGlite();
@@ -187,6 +195,100 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
       const after = await settle(buyer, 'withdraw', order);
       assert.deepEqual([after.status, after.funds], ['completed', 'release_due']);
       assert.deepEqual(await emails(order), ['seller:order_completed']);
+    });
+
+    await t.test('a partial refund: the buyer keeps the item and gets part of the price and fee back', async () => {
+      const order = await disputed();
+      await assert.rejects(settle(buyer, 'offer_partial', order, '2000'), /Seller action only/);
+      await assert.rejects(settle(buyer, 'accept_partial', order), /no partial refund offer/);
+      for (const bad of ['0', '10000', '12000', '-5', '20.50', 'lots', null])
+        await assert.rejects(settle(seller, 'offer_partial', order, bad), /below the item price/, String(bad));
+      let after = await settle(seller, 'offer_partial', order, '3000');
+      assert.deepEqual([after.status, after.funds, after.partial_offer_pence], ['disputed', 'held', 3000]);
+      // The buyer declines; the problem stays open and the seller can offer again.
+      after = await settle(buyer, 'decline_partial', order);
+      assert.deepEqual([after.status, after.partial_offer_pence], ['disputed', null]);
+      await settle(seller, 'offer_partial', order, '2000');
+      await assert.rejects(settle(seller, 'accept_partial', order), /Buyer action only/);
+      after = await settle(buyer, 'accept_partial', order);
+      // £20 of the £100 item, plus the same fifth of the buyer protection fee (£5.70 → £1.14).
+      assert.deepEqual(
+        [after.status, after.funds, after.partial_item_pence, after.partial_refund_pence, after.partial_offer_pence],
+        ['completed', 'release_due', 2000, 2000 + Math.round(after.fee_pence / 5), null],
+      );
+      assert.equal(await listingStatus(order), 'sold');
+      assert.deepEqual(await emails(order), [
+        'buyer:partial_offered',
+        'seller:partial_declined',
+        'buyer:partial_offered',
+        'buyer:partial_accepted_buyer',
+        'seller:partial_accepted_seller',
+      ]);
+      // The seller's emailed amount is what they will receive: item and delivery, less the £20.
+      const sellerEmail = (
+        await admin(
+          "select data from public.email_outbox where data->>'order_id'=$1 and template='partial_accepted_seller'",
+          [order],
+        )
+      ).rows[0].data;
+      assert.equal(sellerEmail.seller_pence, after.item_pence + after.delivery_pence - 2000);
+      // The worker records the refund it made; repeating it changes nothing.
+      await db.exec('reset role; set role service_role');
+      await db.query("select public.order_partial_refunded($1,'re_partial')", [order]);
+      await db.query("select public.order_partial_refunded($1,'re_other')", [order]);
+      assert.equal((await fetchOrder(order)).partial_refund_ref, 're_partial');
+      assert.equal((await emails(order)).at(-1), 'buyer:partial_refunded');
+    });
+
+    await t.test('a partial refund cannot be offered once a return or support decision is under way', async () => {
+      const order = await disputed();
+      await settle(seller, 'offer_partial', order, '1500');
+      // Asking for the item back replaces the offer.
+      const after = await settle(seller, 'request_return', order, address);
+      assert.equal(after.partial_offer_pence, null);
+      await assert.rejects(settle(seller, 'offer_partial', order, '1500'), /asked for the item back/);
+      await assert.rejects(settle(buyer, 'accept_partial', order), /no partial refund offer/);
+      const second = await disputed();
+      await settle(seller, 'offer_partial', second, '1500');
+      assert.equal((await settle(buyer, 'escalate', second, 'Not enough')).partial_offer_pence, null);
+      await assert.rejects(settle(seller, 'offer_partial', second, '1500'), /support is deciding/);
+      // A pending offer goes when the problem is settled another way.
+      const third = await disputed();
+      await settle(seller, 'offer_partial', third, '1500');
+      assert.equal((await settle(buyer, 'withdraw', third)).partial_offer_pence, null);
+    });
+
+    await t.test('the seller can pay for the return with a prepaid label, removed once settled', async () => {
+      const order = await disputed();
+      const label = async (user: string, id = order) => {
+        await db.exec('reset role; set role service_role');
+        return (
+          await db.query<{ r: any }>("select public.attach_return_label($1,$2,'application/pdf',$3) as r", [
+            id,
+            user,
+            new TextEncoder().encode('%PDF-1.4 label'),
+          ])
+        ).rows[0].r;
+      };
+      await assert.rejects(label(seller), /Ask for the item back first/);
+      await settle(seller, 'request_return', order, address);
+      await assert.rejects(label(buyer), /Order unavailable/);
+      assert.ok((await label(seller)).return_label_at);
+      await label(seller); // a corrected label replaces the first, without a second email
+      assert.equal((await admin('select count(*)::int as n from public.order_return_labels')).rows[0].n, 1);
+      assert.deepEqual(await emails(order), ['buyer:return_requested', 'buyer:return_label']);
+      // Members cannot read labels directly; the server serves them to the buyer and seller.
+      await as(buyer);
+      await assert.rejects(db.query('select * from public.order_return_labels'), /permission denied/);
+      await assert.rejects(
+        db.query("select public.attach_return_label($1,$2,'application/pdf','\\x00')", [order, seller]),
+        /permission denied/,
+      );
+      await settle(buyer, 'return_posted', order, tracking);
+      await assert.rejects(label(seller), /already posted/);
+      await settle(seller, 'refund', order);
+      assert.equal((await admin('select count(*)::int as n from public.order_return_labels')).rows[0].n, 0);
+      assert.ok((await fetchOrder(order)).return_label_at, 'the order still records that the seller paid');
     });
 
     await t.test('a card dispute is for support only, and only open problems can be settled', async () => {
