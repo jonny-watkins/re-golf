@@ -121,6 +121,17 @@ test('unconfigured app is honest and rejects writes', async () => {
       ).status,
       503,
     );
+    // File uploads are sent as raw bytes; only the upload routes accept them.
+    const raw = (path: string) =>
+      fetch(`${url}/api${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: 'bytes',
+      }).then(response => response.status);
+    const id = '00000000-0000-4000-8000-000000000000';
+    assert.equal(await raw('/listings'), 415);
+    for (const path of [`/listings/${id}/photos`, `/orders/${id}/issue-photos`, `/orders/${id}/return-label`])
+      assert.notEqual(await raw(path), 415, path);
   } finally {
     server.closeAllConnections();
     await new Promise<void>(resolve => server.close(() => resolve()));

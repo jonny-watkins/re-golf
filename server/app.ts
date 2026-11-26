@@ -137,7 +137,8 @@ export function createApp(
         return;
       }
       const photoUpload =
-        req.method === 'POST' && /^\/(listings\/[a-f0-9-]+\/photos|orders\/[a-f0-9-]+\/issue-photos)$/i.test(req.path);
+        req.method === 'POST' &&
+        /^\/(listings\/[a-f0-9-]+\/photos|orders\/[a-f0-9-]+\/(issue-photos|return-label))$/i.test(req.path);
       if (!req.is('application/json') && !(photoUpload && req.is('application/octet-stream'))) {
         res.status(415).json({ error: 'Send application/json.' });
         return;

@@ -176,6 +176,30 @@ try {
   assert.equal(posted.status, 200, JSON.stringify(posted.data));
   const reported = await api(buyer, `/api/orders/${order.id}/report_issue`, { text: 'Shaft is cracked' });
   assert.equal(reported.status, 200, JSON.stringify(reported.data));
+  // A second sale with a problem, settled with a partial refund.
+  const listed2 = await api(seller, '/api/listings', {
+    private_seller: true,
+    name: 'Partial test driver ' + randomUUID().slice(0, 6),
+    brand: 'Automated',
+    category: 'Drivers',
+    condition: 'Good',
+    price_pence: 1000,
+    location: 'Test',
+  });
+  assert.equal(listed2.status, 201, JSON.stringify(listed2.data));
+  const reserved2 = await api(buyer, '/api/orders', {
+    listing_id: listed2.data.listing.id,
+    request_id: randomUUID(),
+    protection_start: true,
+  });
+  assert.equal(reserved2.status, 201, JSON.stringify(reserved2.data));
+  const partial = reserved2.data.order as { id: string; total_pence: number };
+  const partialIntent = await pay(partial);
+  assert.equal(
+    (await api(seller, `/api/orders/${partial.id}/dispatch`, { text: 'Royal Mail AB987654321GB' })).status,
+    200,
+  );
+  assert.equal((await api(buyer, `/api/orders/${partial.id}/report_issue`, { text: 'Grip is worn' })).status, 200);
 
   // Problem photos and unread messages arrive with migration 20261119100000; checked when it is applied.
   const extras = Boolean((await api(buyer, '/api/orders')).data.issuePhotosEnabled);
@@ -195,9 +219,51 @@ try {
     return page;
   };
 
-  step('seller sees the problem and asks for the item back');
+  step('seller offers a partial refund; the buyer declines, then accepts a new offer');
   const sellerPage = await open(seller);
-  const sale = sellerPage.locator('#orders-sales .order-row');
+  const buyerPage = await open(buyer);
+  const partialSale = sellerPage.locator('#orders-sales .order-row').filter({ hasText: 'Partial test driver' });
+  const partialBuy = buyerPage.locator('#orders-purchases .order-row').filter({ hasText: 'Partial test driver' });
+  await partialSale.filter({ hasText: 'The buyer reported a problem' }).waitFor();
+  const offerButton = partialSale.getByRole('button', { name: 'Offer a partial refund' });
+  const amount = partialSale.getByLabel('Partial refund amount in pounds');
+  await offerButton.click(); // reveals the amount box
+  await amount.fill('10');
+  await offerButton.click(); // the whole item price is refused: that is a full refund
+  await sellerPage.locator('#orders-status').filter({ hasText: 'refund in full' }).waitFor();
+  assert.equal((await dbOrder(partial.id)).partial_offer_pence, null);
+  await amount.fill('3');
+  await offerButton.click();
+  await partialSale.filter({ hasText: 'You offered a partial refund of £3.00' }).waitFor();
+  await snap(sellerPage, 'seller-partial-offered');
+  await refresh(buyerPage, /The seller has offered a partial refund/);
+  await snap(buyerPage, 'buyer-partial-offer');
+  await partialBuy.getByRole('button', { name: 'Decline the offer' }).click();
+  await partialBuy.filter({ hasText: 'The seller can refund you in full, offer a partial refund' }).waitFor();
+  assert.equal(await partialBuy.getByRole('button', { name: /^Accept £/ }).count(), 0);
+  assert.equal((await dbOrder(partial.id)).partial_offer_pence, null);
+  await refresh(sellerPage, /The buyer reported a problem/);
+  await offerButton.click();
+  await amount.fill('4.50');
+  await offerButton.click();
+  await partialSale.filter({ hasText: 'You offered a partial refund of £4.50' }).waitFor();
+  const fee = (await dbOrder(partial.id)).fee_pence as number;
+  const back = 450 + Math.round((fee * 450) / 1000);
+  const pounds = '£' + (back / 100).toFixed(2);
+  await refresh(buyerPage, new RegExp(`get ${pounds.replace('.', '\\.')} back`));
+  await partialBuy.getByRole('button', { name: `Accept ${pounds} and keep the item` }).click();
+  await partialBuy.filter({ hasText: `agreed a partial refund of ${pounds}` }).waitFor();
+  await snap(buyerPage, 'buyer-partial-accepted');
+  const agreed = await dbOrder(partial.id);
+  assert.deepEqual(
+    [agreed.status, agreed.funds, agreed.partial_item_pence, agreed.partial_refund_pence, agreed.partial_offer_pence],
+    ['completed', 'release_due', 450, back, null],
+  );
+  await refresh(sellerPage, /partial refund £4\.50/);
+  await snap(sellerPage, 'seller-partial-accepted');
+
+  step('seller sees the problem and asks for the item back');
+  const sale = sellerPage.locator('#orders-sales .order-row').filter({ hasText: 'Return test putter' });
   await sale.filter({ hasText: 'The buyer reported a problem' }).waitFor();
   assert.match(await sale.innerText(), /Shaft is cracked/);
   await snap(sellerPage, 'seller-problem');
@@ -212,13 +278,44 @@ try {
   await snap(sellerPage, 'seller-asked');
   assert.equal(await askBack.count(), 0);
 
+  step('seller pays for the return by adding a prepaid label');
+  const labelBytes = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#ffffff' } })
+    .png()
+    .toBuffer();
+  await sale
+    .locator('label', { hasText: 'add a prepaid return label' })
+    .locator('input')
+    .setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: labelBytes });
+  await sellerPage.locator('#orders-status').filter({ hasText: 'Return label added' }).waitFor({ timeout: 60_000 });
+  await sale.filter({ hasText: 'added a prepaid return label' }).waitFor();
+  await snap(sellerPage, 'seller-label-added');
+  const labelCall = (user: User | null, body?: Buffer | string) =>
+    fetch(`${base}/api/orders/${order.id}/return-label`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        ...cookie,
+        ...(user ? { Authorization: 'Bearer ' + user.token } : {}),
+        'Content-Type': 'application/octet-stream',
+      },
+      body,
+    });
+  assert.equal((await labelCall(seller, 'not a label')).status, 400, 'only PDF, PNG or JPEG');
+  assert.equal((await labelCall(outsider)).status, 404, 'a stranger cannot fetch the label');
+  assert.equal((await labelCall(null)).status, 401);
+  const byBuyer = (await labelCall(buyer, labelBytes)).status;
+  assert.ok([403, 404, 409].includes(byBuyer), 'the buyer cannot add a label: ' + byBuyer);
+
   step('buyer sees the return address and deadline, and marks it posted with tracking');
-  const buyerPage = await open(buyer);
-  const purchase = buyerPage.locator('#orders-purchases .order-row');
-  await purchase.filter({ hasText: 'The seller has asked for the item back' }).waitFor();
+  const purchase = buyerPage.locator('#orders-purchases .order-row').filter({ hasText: 'Return test putter' });
+  await refresh(buyerPage, /The seller has asked for the item back and paid for the return/);
   const asked = await purchase.innerText();
   assert.ok(asked.includes(returnAddress), 'return address shown to the buyer: ' + asked);
-  assert.match(asked, /Return postage is paid by you/);
+  const labelLink = purchase.getByRole('link', { name: 'Download prepaid return label' });
+  await labelLink.waitFor();
+  const [download] = await Promise.all([buyerPage.waitForEvent('download'), labelLink.click()]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  assert.ok(Buffer.concat(chunks).equals(labelBytes), 'the buyer downloads the label the seller added');
   await snap(buyerPage, 'buyer-asked');
   if (extras) {
     step('the buyer has an unread message, adds a photo of the problem, and the seller can see it');
@@ -292,7 +389,22 @@ try {
   );
   await refresh(buyerPage, /Cancelled and refunded in full/);
   await snap(buyerPage, 'buyer-refunded');
-  console.log(`\nReturn flow passed in the browser. Screenshots: ${shots}`);
+  assert.equal(
+    (await admin.from('order_return_labels').select('order_id').eq('order_id', order.id)).data?.length,
+    0,
+    'the label is deleted once the problem is settled',
+  );
+
+  step('the partial refund is made through Stripe before the seller is paid');
+  await until('the partial refund', async () => Boolean((await dbOrder(partial.id)).partial_refund_ref), 360);
+  assert.deepEqual(
+    (await stripe.refunds.list({ payment_intent: partialIntent })).data.map(refund => refund.amount),
+    [back],
+  );
+  const settled = await dbOrder(partial.id);
+  assert.ok(['release_due', 'released'].includes(settled.funds), 'seller still to be paid: ' + settled.funds);
+  await refresh(buyerPage, new RegExp(`agreed a partial refund of ${pounds.replace('.', '\\.')}`));
+  console.log(`\nReturn with prepaid label, and partial refund, passed in the browser. Screenshots: ${shots}`);
 } catch (error) {
   for (const page of pages) await snap(page, 'failure');
   console.log(
