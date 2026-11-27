@@ -9,6 +9,7 @@ import {
   type ListingInput,
 } from '../shared/listings';
 import { artSvg } from './art';
+import { parcelForCategory, parcelSizes, type ParcelSize } from '../shared/parcels';
 import { sampleListings } from './samples';
 import { setupMessages } from './messages';
 import { setupOrders } from './orders';
@@ -49,6 +50,7 @@ const examples: Card[] = sampleListings.map(item => ({
   handedness: null,
   shaft_flex: null,
   loft: null,
+  parcel_size: null,
 }));
 let auth: SupabaseClient | null = null;
 let session: Session | null = null;
@@ -585,6 +587,9 @@ function openSell(item?: Card) {
     })) {
       (sellForm.elements.namedItem(name) as HTMLInputElement).value = value;
     }
+  // The parcel follows the category until the seller picks one themselves.
+  parcelChosen = Boolean(item?.parcel_size);
+  parcelSelect.value = item?.parcel_size || parcelForCategory(categorySelect.value);
   message('sell-message', '');
   renderPhotoEditor();
   sellDialog.showModal();
@@ -819,6 +824,19 @@ el('archive-listing').addEventListener('click', async () => {
     button.disabled = false;
   }
 });
+const parcelSelect = el<HTMLSelectElement>('club-parcel');
+const categorySelect = el<HTMLSelectElement>('club-category');
+let parcelChosen = false;
+for (const [id, size] of Object.entries(parcelSizes)) {
+  const option = document.createElement('option');
+  option.value = id;
+  option.textContent = `${size.label} (box up to ${size.lengthCm}cm)`;
+  parcelSelect.append(option);
+}
+parcelSelect.addEventListener('change', () => (parcelChosen = true));
+categorySelect.addEventListener('change', () => {
+  if (!parcelChosen) parcelSelect.value = parcelForCategory(categorySelect.value);
+});
 sellForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (savingListing || changingPhotos) return;
@@ -837,6 +855,7 @@ sellForm.addEventListener('submit', async event => {
     handedness: (data.get('handedness') || null) as Listing['handedness'],
     shaft_flex: (data.get('shaft_flex') || null) as Listing['shaft_flex'],
     loft: data.get('loft') ? Number(data.get('loft')) : null,
+    parcel_size: (data.get('parcel_size') || null) as ParcelSize | null,
   };
   savingListing = true;
   renderPhotoEditor();

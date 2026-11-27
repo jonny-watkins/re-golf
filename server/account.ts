@@ -45,6 +45,7 @@ export async function closeAccount(admin: SupabaseClient, userId: string, paymen
   if (listingIds.length) await admin.from('listing_photos').delete().in('listing_id', listingIds);
   await admin.from('favourites').delete().eq('user_id', userId);
   await admin.from('user_blocks').delete().eq('blocker_id', userId);
+  await admin.from('seller_addresses').delete().eq('seller_id', userId); // ignored before the table exists
   const orders = await admin.from('orders').select('id').eq('buyer_id', userId);
   if (orders.data?.length)
     await admin

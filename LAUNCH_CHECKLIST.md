@@ -113,7 +113,16 @@ Sandbox connected 17 Nov. Verified against Stripe: checkout creation (correct to
 - [x] [D] Photos with a problem report (19 Nov): while a problem is open the buyer and the seller can each add up to four photos; they are stored privately and shown only to the two of them and to support (order details on the Support screen). Database rules tested (`tests/issue-photos-unread.test.ts`). Checked in a browser on the preview (19 Nov, `npm run test:returns:browser`): the buyer adds a photo, the seller sees it, a stranger cannot fetch it.
 - [x] [J] Migration `20261119100000_issue_photos_and_unread.sql` applied to the development database (19 Nov, pasted into the SQL Editor).
 - [ ] [D] Delete problem photos a set time after the order is settled (retention), with the delivery addresses.
-- [ ] Later on problems: partial refunds, and confirming the return from carrier tracking.
+- [ ] Later on problems: confirming the return from carrier tracking (partial refunds built 26 Nov).
+- In-app postage labels with Sendcloud (decided 26 Nov: the buyer always pays postage, at cost price):
+  - [ ] [J] Sendcloud account as Relofted Ltd. Ask Sendcloud:
+    - whether the centralised marketplace integration covers private sellers, and on which plan;
+    - which services take a 125cm parcel;
+    - the cost of extra cover up to £500.
+  - [ ] [J] Add a payment method, turn on carriers, and put the API keys in `.env` as `SENDCLOUD_PUBLIC_KEY` and `SENDCLOUD_SECRET_KEY`.
+  - [x] [D] Parcel size on each listing (one club, long club, or set/bag), filled in from the category; seller's private sending address on the Orders screen; privacy notice updated (27 Nov, migration `20261127100000_parcels_and_sending_address.sql`, `tests/parcels.test.ts`).
+  - [ ] [D] Live postage prices at checkout, a label bought when the buyer pays, tracking updates from Sendcloud marking orders posted and delivered, labels voided on cancellation. Manual tracking stays as the fallback.
+  - [ ] [D] Stage 2: in-app return labels; extra cover based on the item price.
 - [ ] Delete delivery addresses a set time after completion (retention).
 - [x] Reviews: buyer and seller can each leave one rating and comment after an order completes; the seller's average shows on their listings. Hosted check passed.
 

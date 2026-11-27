@@ -139,7 +139,7 @@
     .demo-strip[hidden], #example-listings[hidden] { display: none; }
     .confirm-line { display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; line-height: 1.45; margin: 12px 0; }
     .confirm-line input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
-    .confirm-line[hidden], #tax-form[hidden] { display: none; }
+    .confirm-line[hidden], #tax-form[hidden], #sending-form[hidden] { display: none; }
     .company-line { font-size: .78rem; opacity: .8; margin-top: 6px; }
     .link-button { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; }
 
@@ -446,6 +446,7 @@
           <div class="field full"><label for="club-name">Club name</label><input id="club-name" name="name" required maxlength="70" placeholder="e.g. 7 iron, forged blade"></div>
           <div class="field"><label for="club-category">Category</label><select id="club-category" name="category"><option>Drivers</option><option>Irons</option><option>Putters</option><option>Wedges</option><option>Woods</option><option>Bags &amp; gear</option></select></div>
           <div class="field"><label for="club-condition">Condition</label><select id="club-condition" name="condition"><option>Very good</option><option>Good</option><option>Well played</option><option>New</option></select></div>
+          <div class="field full"><label for="club-parcel">Parcel size</label><select id="club-parcel" name="parcel_size" required aria-describedby="parcel-help"></select><p id="parcel-help" class="photo-help">Used to work out postage. Pack the item in a box about this size.</p></div>
           <div class="field"><label for="club-price">Price (£)</label><input id="club-price" name="price" type="number" min="1" max="20000" step="0.01" required placeholder="150"></div>
           <div class="field"><label for="club-location">UK location</label><input id="club-location" name="location" maxlength="40" required placeholder="e.g. Leeds"></div>
           <p id="golf-details-status" class="photo-help field full" hidden>Golf-specific details are awaiting setup. You can still save the other listing details.</p>
@@ -515,6 +516,17 @@
         <div class="field"><label for="tax-type">Tax reference</label><select id="tax-type"><option value="nino">National Insurance number</option><option value="utr">Self Assessment UTR</option></select></div>
         <div class="field"><label for="tax-id">Number</label><input id="tax-id" maxlength="20" required autocomplete="off" placeholder="e.g. QQ123456C"></div>
         <button type="submit" class="button button-dark">Save tax details</button>
+      </form>
+      <div id="orders-sending"></div>
+      <form id="sending-form" hidden>
+        <p>Where your parcels are sent from. It is printed on postage labels as the sender, and is never shown to buyers in the app. <a href="/privacy.html" target="_blank" rel="noopener">Privacy notice</a></p>
+        <div class="field"><label for="sending-name">Name</label><input id="sending-name" maxlength="70" required autocomplete="name"></div>
+        <div class="field"><label for="sending-line1">Address line 1</label><input id="sending-line1" maxlength="70" required autocomplete="address-line1"></div>
+        <div class="field"><label for="sending-line2">Address line 2 (optional)</label><input id="sending-line2" maxlength="70" autocomplete="address-line2"></div>
+        <div class="field"><label for="sending-city">Town or city</label><input id="sending-city" maxlength="40" required autocomplete="address-level2"></div>
+        <div class="field"><label for="sending-postcode">Postcode</label><input id="sending-postcode" maxlength="8" required autocomplete="postal-code"></div>
+        <div class="field"><label for="sending-phone">Phone (optional, some couriers text you about collection)</label><input id="sending-phone" type="tel" maxlength="16" autocomplete="tel"></div>
+        <button type="submit" class="button button-dark">Save sending address</button>
       </form>
       <h3>Your purchases</h3><div id="orders-purchases"></div>
       <h3>Your sales</h3><div id="orders-sales"></div>

@@ -77,6 +77,7 @@ First-pass review of `public/terms.html`, `public/privacy.html` and `public/buye
 | Supabase | database, sign-in, photos | production project should be in London or the EU (UK adequacy covers the EEA) |
 | Render | hosting | Frankfurt (EU), covered by UK adequacy for the EEA |
 | Resend | outgoing email | US company; check its UK transfer mechanism (Data Privacy Framework UK Extension or IDTA/Addendum) |
+| Sendcloud | postage labels and tracking (planned) | Dutch company (EEA, covered by UK adequacy); check where carrier data goes and its DPA |
 | ImprovMX / mailbox provider | incoming support email | check location and DPA; replace with a business mailbox before launch |
 
 ## 4. Questions for the adviser

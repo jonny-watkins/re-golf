@@ -27,6 +27,7 @@
         <tr><td>Messages you send to other members, and blocks and reports you make</td><td>To let buyers and sellers talk, to keep members safe, and to resolve order problems. Our support team reads the messages about an order only when a problem is reported or support is asked to decide, and reads reported conversations.</td><td>Contract; legitimate interests (safety and resolving disputes)</td></tr>
         <tr><td>Orders: what was bought, amounts, dates, tracking numbers, reported problems, photographs of problems, and reviews</td><td>To carry out the sale, hold and release payment, resolve problems, and keep the financial records the law requires.</td><td>Contract; legal obligation (financial and tax records)</td></tr>
         <tr><td>Delivery name and address (buyers); return address and any prepaid return label (sellers, when they ask for an item back)</td><td>So the item can be posted. The other person can see it only while they need it to post.</td><td>Contract</td></tr>
+        <tr><td>Sending address and optional phone number (sellers)</td><td>Printed on postage labels as where the parcel comes from, and given to our postage provider and the courier when a label is made, so the parcel can be collected or returned. Never shown to buyers in the app.</td><td>Contract</td></tr>
         <tr><td>Payment details</td><td>Card details are entered on Stripe's payment page and are never seen or stored by Relofted. We keep Stripe's reference for each payment, refund and payout.</td><td>Contract; legal obligation</td></tr>
         <tr><td>Identity and bank details (sellers)</td><td>Collected and checked by Stripe so that you can be paid. Relofted keeps only your Stripe account reference and whether payouts are enabled.</td><td>Contract</td></tr>
         <tr><td>Seller tax details: name, address, date of birth, National Insurance number or tax reference, and what you have earned (sellers above the legal thresholds)</td><td>The law requires marketplaces to collect these and report them to HM Revenue and Customs.</td><td>Legal obligation</td></tr>
@@ -42,6 +43,7 @@
       <li><strong>The other person in a sale:</strong> the seller sees the buyer's delivery name and address while they need it to post (and the buyer sees a return address if the seller asks for the item back); each sees the other's display name, messages and reviews.</li>
       <li><strong>Stripe</strong> (payments, refunds, seller identity checks and payouts). Stripe is also a controller of the information it collects for its own legal duties, under the <a href="https://stripe.com/gb/privacy">Stripe privacy policy</a>.</li>
       <li><strong>Supabase</strong> (our database, sign-in system and photo storage) and <strong>Render</strong> (website hosting).</li>
+      <li><strong>Sendcloud</strong> (postage labels and tracking) and the courier it books, who receive the sender's and recipient's names and addresses for each parcel.</li>
       <li><strong>Resend</strong> (sending account, order and message emails) and <strong>[support email provider]</strong> (receiving emails you send us).</li>
       <li><strong>Authorities</strong> where the law requires, including reports of sellers' details and earnings to HM Revenue and Customs, and to the police or courts where we must.</li>
     </ul>
@@ -56,13 +58,14 @@
       <li>Account, listings and saved clubs: until you delete your account.</li>
       <li>Order and payment records: 6 years after the end of the financial year in which the order took place, as required for tax and accounting.</li>
       <li>Delivery addresses: deleted 30 days after the order finishes. Return addresses and prepaid return labels: deleted as soon as the problem is settled.</li>
+      <li>Sending address: until you change it or delete your account.</li>
       <li>Messages: deleted 2 years after the conversation's last message, unless they relate to an order or a report that is still open.</li>
       <li>Emails you send to support: [period, e.g. 2 years].</li>
       <li>Seller tax details: 6 years after the year they were reported, as the law requires.</li>
     </ul>
 
     <h2>Deleting your account</h2>
-    <p>You can delete your account from "My account" when you have no order in progress. We then remove your display name, listings, photographs, saved clubs and delivery addresses, remove your email address from our sign-in system, and close your Stripe payout account. We keep records of your completed orders, and any tax details we have had to report, because the law requires it. Messages you sent stay visible to the person you sent them to, shown as from a "Deleted member", until they are deleted under the periods above.</p>
+    <p>You can delete your account from "My account" when you have no order in progress. We then remove your display name, listings, photographs, saved clubs, delivery addresses and sending address, remove your email address from our sign-in system, and close your Stripe payout account. We keep records of your completed orders, and any tax details we have had to report, because the law requires it. Messages you sent stay visible to the person you sent them to, shown as from a "Deleted member", until they are deleted under the periods above.</p>
 
     <h2>Children</h2>
     <p>Relofted is only for people aged 18 or over. We do not knowingly collect information about children.</p>

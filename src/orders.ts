@@ -585,6 +585,48 @@ export function setupOrders(
     });
   });
 
+  /** The seller's private sending address, printed on postage labels as the sender. */
+  type SendingAddress = { name: string; line1: string; line2: string; city: string; postcode: string; phone: string };
+  const sendingFields = ['name', 'line1', 'line2', 'city', 'postcode', 'phone'] as const;
+  async function loadSending(gen: number) {
+    const box = el('orders-sending');
+    const form = el('sending-form') as HTMLFormElement;
+    box.replaceChildren();
+    form.hidden = true;
+    const data = await api<{ address: SendingAddress | null; available?: boolean }>('/api/me/sending-address').catch(
+      () => ({ address: null, available: false }),
+    );
+    if (gen !== generation || data.available === false) return;
+    const fill = (address: SendingAddress | null) => {
+      for (const field of sendingFields)
+        (el(`sending-${field}`) as HTMLInputElement).value = address ? address[field] : '';
+    };
+    if (data.address) {
+      const { name, line1, line2, city, postcode } = data.address;
+      add(box, 'p', `Sending address: ${[name, line1, line2, city, postcode].filter(Boolean).join(', ')}`);
+      button(box, 'Change sending address', async () => {
+        fill(data.address);
+        form.hidden = false;
+      });
+    } else {
+      add(box, 'p', 'Add the address you post from. It goes on your postage labels when you sell.');
+      button(box, 'Add sending address', async () => {
+        fill(null);
+        form.hidden = false;
+      });
+    }
+  }
+  el('sending-form').addEventListener('submit', event => {
+    event.preventDefault();
+    void run(async () => {
+      const body: Record<string, string> = {};
+      for (const field of sendingFields) body[field] = (el(`sending-${field}`) as HTMLInputElement).value.trim();
+      await api('/api/me/sending-address', { method: 'PUT', body: JSON.stringify(body) });
+      status('Sending address saved.');
+      await load();
+    });
+  });
+
   async function load() {
     const gen = generation;
     const data = await api<{
@@ -626,6 +668,7 @@ export function setupOrders(
       );
     }
     await loadTax(gen, selling.length > 0);
+    await loadSending(gen);
     const reviewed = new Set(data.reviewed || []);
     for (const order of data.orders)
       renderOrder(
@@ -669,8 +712,10 @@ export function setupOrders(
       generation++;
       requests.clear();
       dialog.close();
-      for (const id of ['orders-purchases', 'orders-sales', 'orders-payouts', 'orders-tax']) el(id).replaceChildren();
+      for (const id of ['orders-purchases', 'orders-sales', 'orders-payouts', 'orders-tax', 'orders-sending'])
+        el(id).replaceChildren();
       (el('tax-form') as HTMLFormElement).hidden = true;
+      (el('sending-form') as HTMLFormElement).hidden = true;
       status('');
     },
     quote: (listing: string) =>

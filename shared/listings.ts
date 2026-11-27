@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parcelSizeIds } from './parcels.js';
 
 export const categories = ['Drivers', 'Irons', 'Putters', 'Wedges', 'Woods', 'Bags & gear'] as const;
 export const conditions = ['New', 'Very good', 'Good', 'Well played'] as const;
@@ -18,6 +19,8 @@ export const listingInput = z
     handedness: z.enum(handednessOptions).nullable().default(null),
     shaft_flex: z.enum(shaftFlexOptions).nullable().default(null),
     loft: z.number().min(1).max(90).multipleOf(0.5).nullable().default(null),
+    // Chosen by the seller; when left out the server uses the usual parcel for the category.
+    parcel_size: z.enum(parcelSizeIds).nullable().default(null),
   })
   .strict();
 
@@ -33,4 +36,4 @@ export type Listing = ListingInput & {
 };
 
 export const listingColumns =
-  'id,seller_id,name,brand,category,condition,price_pence,location,description,handedness,shaft_flex,loft,status,created_at,updated_at,listing_photos(id,position)';
+  'id,seller_id,name,brand,category,condition,price_pence,location,description,handedness,shaft_flex,loft,parcel_size,status,created_at,updated_at,listing_photos(id,position)';

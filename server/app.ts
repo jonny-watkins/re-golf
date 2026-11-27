@@ -4,6 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { categories, conditions, listingColumns, listingInput, maxPhotoBytes } from '../shared/listings.js';
+import { parcelForCategory } from '../shared/parcels.js';
 import { normalisePhoto } from './images.js';
 import type { AppConfig } from './config.js';
 import { socialRoutes } from './social.js';
@@ -13,6 +14,7 @@ import { stripePayments, type Payments } from './payments.js';
 import { adminRoutes } from './admin.js';
 import { searchFilters } from './search.js';
 import { accountRoutes } from './account.js';
+import { shippingRoutes } from './shipping.js';
 import { resendSender, sendPendingEmails, type EmailSender } from './email.js';
 import { runRetention } from './retention.js';
 import { complianceRoutes, requirePrivateSeller, withoutDeclaration } from './compliance.js';
@@ -172,13 +174,29 @@ export function createApp(
     }
     return schemaCheck.ready;
   }
+  // Parcel sizes arrive with migration 20261127100000; until then listings save without one.
+  let parcelCheck: { until: number; ready: Promise<boolean> } | undefined;
+  async function parcelReady() {
+    if (!configured) return false;
+    if (!parcelCheck || parcelCheck.until < Date.now()) {
+      parcelCheck = {
+        until: Date.now() + 10_000,
+        ready: (async () => !(await client().from('listings').select('parcel_size').limit(0)).error)(),
+      };
+    }
+    return parcelCheck.ready;
+  }
   const basicColumns =
     'id,seller_id,name,brand,category,condition,price_pence,location,description,status,created_at,updated_at';
   async function columns() {
-    return (await detailsReady()) ? listingColumns : basicColumns;
+    if (!(await detailsReady())) return basicColumns;
+    return (await parcelReady()) ? listingColumns : listingColumns.replace(',parcel_size', '');
   }
   async function compatibleInput(body: unknown) {
-    const input = listingInput.parse(body);
+    const { parcel_size, ...parsed } = listingInput.parse(body);
+    const input = (await parcelReady())
+      ? { ...parsed, parcel_size: parcel_size ?? parcelForCategory(parsed.category) }
+      : parsed;
     if (await detailsReady()) return input;
     const { handedness, shaft_flex, loft, ...basic } = input;
     if (handedness !== null || shaft_flex !== null || loft !== null)
@@ -499,6 +517,7 @@ export function createApp(
   });
   socialRoutes(app, authenticated, columns);
   complianceRoutes(app, authenticated);
+  shippingRoutes(app, authenticated);
   if (payments && storageAdmin) orderRoutes(app, authenticated, storageAdmin, payments, config.origin);
   if (storageAdmin) {
     accountRoutes(app, authenticated, storageAdmin, payments);
