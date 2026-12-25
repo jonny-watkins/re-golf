@@ -9,6 +9,7 @@ import { normalisePhoto } from './images.js';
 import type { AppConfig } from './config.js';
 import { socialRoutes } from './social.js';
 import { HttpError } from './errors.js';
+import { listingSaveError } from './listing-errors.js';
 import { reportError } from './error-monitor.js';
 import { orderRoutes, paymentWebhook, settleOrders } from './orders.js';
 import { stripePayments, type Payments } from './payments.js';
@@ -354,7 +355,7 @@ export function createApp(
       .insert({ ...input, seller_id: user.id })
       .select(await columns())
       .single();
-    if (error) throw new HttpError(503, 'Your listing could not be saved. Please try again.');
+    if (error) throw listingSaveError(error, 'Your listing could not be saved. Please try again.');
     res.status(201).json({ listing: data });
   });
   app.put('/api/listings/:id', async (req, res) => {
@@ -369,7 +370,7 @@ export function createApp(
       .eq('status', 'active')
       .select(await columns())
       .maybeSingle();
-    if (error) throw new HttpError(503, 'Your listing could not be updated. Please try again.');
+    if (error) throw listingSaveError(error, 'Your listing could not be updated. Please try again.');
     if (!data) throw new HttpError(404, 'This active listing was not found in your account.');
     res.json({ listing: data });
   });

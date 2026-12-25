@@ -57,11 +57,11 @@ try {
     .first()
     .click();
   const parcel = page.locator('#club-parcel');
-  assert.equal(await parcel.locator('option').count(), 3);
+  assert.equal(await parcel.locator('option').count(), 4);
   await page.locator('#club-category').selectOption('Drivers');
   assert.equal(await parcel.inputValue(), 'long');
-  await page.locator('#club-category').selectOption('Bags & gear');
-  assert.equal(await parcel.inputValue(), 'set');
+  await page.locator('#club-category').selectOption('Balls');
+  assert.equal(await parcel.inputValue(), 'small');
   await page.locator('#club-category').selectOption('Putters');
   assert.equal(await parcel.inputValue(), 'club');
   await parcel.selectOption('long');

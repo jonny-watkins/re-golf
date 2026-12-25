@@ -10,6 +10,7 @@ test('parcel sizes follow the category and are checked', () => {
   assert.equal(parcelForCategory('Drivers'), 'long');
   assert.equal(parcelForCategory('Woods'), 'long');
   assert.equal(parcelForCategory('Putters'), 'club');
+  // No longer offered, but listings from before the change still carry it.
   assert.equal(parcelForCategory('Bags & gear'), 'set');
   const base = {
     name: 'G430',
@@ -74,9 +75,10 @@ test('database: parcel sizes and private sending addresses', async () => {
       grant usage on schema public,auth to anon,authenticated,service_role; grant execute on function auth.uid() to anon,authenticated,service_role;`);
     const folder = new URL('../supabase/migrations/', import.meta.url);
     const files = (await readdir(folder)).filter(name => !/listing_photos|harden_function/.test(name)).sort();
-    const last = files.pop()!;
-    assert.match(last, /parcels_and_sending_address/);
-    for (const file of files) await db.exec(await readFile(new URL(file, folder), 'utf8'));
+    const at = files.findIndex(name => /parcels_and_sending_address/.test(name));
+    assert.ok(at > 0);
+    const last = files[at];
+    for (const file of files.slice(0, at)) await db.exec(await readFile(new URL(file, folder), 'utf8'));
     for (const id of [seller, other]) await db.query("insert into auth.users values($1,'{}',now())", [id]);
     // A listing from before the update gets the usual size for its category.
     await admin(

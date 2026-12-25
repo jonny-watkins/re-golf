@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient, type Session } from '@supabase/supabase-js';
-import { categories, conditions, maxPhotos, maxPhotoBytes } from '../shared/listing-options';
+import { categories, conditions, isClub, maxPhotos, maxPhotoBytes } from '../shared/listing-options';
 import type { ListingPhoto, Listing, ListingInput } from '../shared/listings';
 import { artSvg } from './art';
 import { parcelForCategory, parcelSizes, type ParcelSize } from '../shared/parcel-sizes';
@@ -23,6 +23,9 @@ const artMap: Record<string, string> = {
   Putters: 'putter',
   Wedges: 'wedge',
   Woods: 'wood',
+  Balls: 'ball',
+  Accessories: 'cover',
+  // No longer offered; listings from before the change still show.
   'Bags & gear': 'bag',
 };
 type Card = Listing & { sample?: boolean };
@@ -569,7 +572,8 @@ function openSell(item?: Card) {
     for (const [name, value] of Object.entries({
       name: item.name,
       brand: item.brand,
-      category: item.category,
+      // A category that is no longer offered is shown as Accessories: saving moves the listing there.
+      category: (categories as readonly string[]).includes(item.category) ? item.category : 'Accessories',
       condition: item.condition,
       price: (item.price_pence / 100).toFixed(2),
       location: item.location,
@@ -583,6 +587,7 @@ function openSell(item?: Card) {
   // The parcel follows the category until the seller picks one themselves.
   parcelChosen = Boolean(item?.parcel_size);
   parcelSelect.value = item?.parcel_size || parcelForCategory(categorySelect.value);
+  showClubFields();
   message('sell-message', '');
   renderPhotoEditor();
   sellDialog.showModal();
@@ -827,8 +832,21 @@ for (const [id, size] of Object.entries(parcelSizes)) {
   parcelSelect.append(option);
 }
 parcelSelect.addEventListener('change', () => (parcelChosen = true));
+/** Handedness, shaft flex and loft are asked for clubs only, and a club cannot go in the small box. */
+function showClubFields() {
+  const club = isClub(categorySelect.value);
+  for (const id of ['club-handedness', 'club-shaft-flex', 'club-loft']) {
+    const field = el<HTMLInputElement>(id);
+    field.closest<HTMLElement>('.field')!.hidden = !club;
+    if (!club) field.value = '';
+  }
+  parcelSelect.querySelector<HTMLOptionElement>('option[value="small"]')!.disabled = club;
+  if (club && parcelSelect.value === 'small') parcelSelect.value = parcelForCategory(categorySelect.value);
+  el('club-name').previousElementSibling!.textContent = club ? 'Club name' : 'Item name';
+}
 categorySelect.addEventListener('change', () => {
   if (!parcelChosen) parcelSelect.value = parcelForCategory(categorySelect.value);
+  showClubFields();
 });
 sellForm.addEventListener('submit', async event => {
   event.preventDefault();
@@ -840,7 +858,7 @@ sellForm.addEventListener('submit', async event => {
   const input: ListingInput = {
     name: String(data.get('name')).trim(),
     brand: String(data.get('brand')).trim(),
-    category: data.get('category') as Listing['category'],
+    category: data.get('category') as ListingInput['category'],
     condition: data.get('condition') as Listing['condition'],
     price_pence: Math.round(Number(data.get('price')) * 100),
     location: String(data.get('location')).trim(),
