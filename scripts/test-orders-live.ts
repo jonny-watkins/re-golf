@@ -65,6 +65,7 @@ async function api(user: User | null, path: string, body?: unknown, method = bod
 async function newListing(seller: User, price = 1000) {
   const made = await api(seller, '/api/listings', {
     private_seller: true,
+    genuine_undamaged: true,
     name: 'TEST ORDER do not buy',
     brand: 'Automated',
     category: 'Putters',
@@ -757,6 +758,7 @@ try {
         assert.equal(await listingStatus(onSale), 'archived');
         const blocked = await api(seller, '/api/listings', {
           private_seller: true,
+          genuine_undamaged: true,
           name: 'TEST while suspended',
           brand: 'Automated',
           category: 'Putters',
@@ -778,6 +780,7 @@ try {
           (
             await api(seller, '/api/listings', {
               private_seller: true,
+              genuine_undamaged: true,
               name: 'TEST after restore',
               brand: 'Automated',
               category: 'Putters',
@@ -795,6 +798,7 @@ try {
       const carols = (
         await api(carol, '/api/listings', {
           private_seller: true,
+          genuine_undamaged: true,
           name: 'TEST carol club',
           brand: 'Automated',
           category: 'Putters',
@@ -829,6 +833,7 @@ try {
         (
           await api(carol, '/api/listings', {
             private_seller: true,
+            genuine_undamaged: true,
             name: 'TEST after deletion',
             brand: 'Automated',
             category: 'Putters',

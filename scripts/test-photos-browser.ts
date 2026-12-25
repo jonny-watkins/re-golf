@@ -82,6 +82,7 @@ try {
   await page.screenshot({ path: 'artifacts/photo-flow/desktop-editor.png' });
   stage = 'save and reload';
   await page.locator('#private-seller').check();
+  await page.locator('#genuine-undamaged').check();
   await page.locator('#sell-form button[type=submit]').click();
   await page.locator('#sell-dialog').waitFor({ state: 'hidden' });
   await page.reload();

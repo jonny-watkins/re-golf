@@ -31,10 +31,24 @@ export async function requirePrivateSeller(db: SupabaseClient, user: User, body:
   }
 }
 
-/** The listing fields without the private-seller flag, which is checked separately. */
+/**
+ * Replicas and damaged clubs may not be listed (plan Decision "What may be listed", rule LIST-11).
+ * The seller confirms this for every new listing. Returns the time of the confirmation, kept on the listing.
+ */
+export function requireGenuine(body: unknown) {
+  const { genuine_undamaged } = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  if (genuine_undamaged !== true)
+    throw new HttpError(
+      409,
+      'Confirm that the item is genuine, not a replica or counterfeit, and has no damage beyond cosmetic wear.',
+    );
+  return new Date().toISOString();
+}
+
+/** The listing fields without the seller's declarations, which are checked separately. */
 export function withoutDeclaration(body: unknown) {
   if (!body || typeof body !== 'object') return body;
-  const { private_seller: _ignored, ...rest } = body as Record<string, unknown>;
+  const { private_seller: _ignored, genuine_undamaged: _confirmed, ...rest } = body as Record<string, unknown>;
   return rest;
 }
 

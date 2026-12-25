@@ -64,6 +64,7 @@ try {
     },
     body: JSON.stringify({
       private_seller: true,
+      genuine_undamaged: true,
       name,
       brand: 'Automated',
       category: 'Putters',

@@ -41,6 +41,7 @@ const request = (
   });
 const input = {
   private_seller: true,
+  genuine_undamaged: true,
   name: 'Disposable multi-user test',
   brand: 'Test',
   category: 'Drivers',

@@ -181,6 +181,7 @@ try {
   const title = 'Browser test putter ' + randomUUID().slice(0, 6);
   const made = await api(seller, '/api/listings', {
     private_seller: true,
+    genuine_undamaged: true,
     name: title,
     brand: 'Automated',
     category: 'Putters',

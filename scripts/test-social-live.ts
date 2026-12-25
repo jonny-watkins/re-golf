@@ -79,6 +79,7 @@ try {
     'POST',
     {
       private_seller: true,
+      genuine_undamaged: true,
       name: 'Messaging acceptance club',
       brand: 'Test',
       category: 'Drivers',

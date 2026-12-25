@@ -181,7 +181,7 @@ try {
   }
   const [seller, buyer, asker] = users;
   const title = 'Test driver ' + randomUUID().slice(0, 6);
-  const listed = await api(seller, '/api/listings', {
+  const club = {
     private_seller: true,
     name: title,
     brand: 'Automated',
@@ -189,7 +189,12 @@ try {
     condition: 'Very good',
     price_pence: 12000,
     location: 'Leeds',
-  });
+  };
+  // A listing is refused until the seller confirms the item is genuine and not damaged (rule LIST-11).
+  const unconfirmed = await api(seller, '/api/listings', club);
+  assert.equal(unconfirmed.status, 409, JSON.stringify(unconfirmed.data));
+  assert.match(unconfirmed.data.error, /genuine, not a replica/);
+  const listed = await api(seller, '/api/listings', { ...club, genuine_undamaged: true });
   assert.equal(listed.status, 201, JSON.stringify(listed.data));
   const listing = listed.data.listing.id as string;
   browser = await chromium.launch({ channel: 'msedge', headless: true });

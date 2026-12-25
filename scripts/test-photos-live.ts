@@ -64,6 +64,7 @@ try {
   stage = 'listing creation';
   const created = await request('/api/listings', tokens[0], {
     private_seller: true,
+    genuine_undamaged: true,
     name: 'Disposable photo acceptance test',
     brand: 'Test',
     category: 'Drivers',
