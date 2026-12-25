@@ -52,7 +52,10 @@ try {
   await page.locator('#auth-dialog').waitFor({ state: 'hidden' });
 
   console.log('… parcel size follows the category until the seller picks one');
-  await page.getByRole('button', { name: /Sell a club/ }).first().click();
+  await page
+    .getByRole('button', { name: /Sell a club/ })
+    .first()
+    .click();
   const parcel = page.locator('#club-parcel');
   assert.equal(await parcel.locator('option').count(), 3);
   await page.locator('#club-category').selectOption('Drivers');
@@ -85,7 +88,10 @@ try {
   await page.locator('#sending-city').fill('Leeds');
   await page.locator('#sending-postcode').fill('ls14ap');
   await page.locator('#sending-form [type=submit]').click();
-  await page.locator('#orders-sending').filter({ hasText: 'Sending address: Sam Seller, 1 Fairway Road, Leeds, LS1 4AP' }).waitFor();
+  await page
+    .locator('#orders-sending')
+    .filter({ hasText: 'Sending address: Sam Seller, 1 Fairway Road, Leeds, LS1 4AP' })
+    .waitFor();
   await page.locator('#orders-dialog').screenshot({ path: shots + '2-sending-address.png' });
   const address = await admin.from('seller_addresses').select('postcode').eq('seller_id', userId).single();
   assert.equal(address.data?.postcode, 'LS1 4AP');
