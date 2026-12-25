@@ -11,8 +11,9 @@
   <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
-  <div class="top-note"><strong>Golf gear, back in play.</strong> A marketplace made for the next round.</div>
+  <a class="skip-link" href="#market">Skip to the listings</a>
   <header>
+    <div class="top-note"><strong>Golf gear, back in play.</strong> A marketplace made for the next round.</div>
     <nav class="nav wrap" aria-label="Main navigation">
       <a class="brand" href="#" aria-label="Relofted home"><img class="brand-logo" src="/relofted-logo.svg" alt="Relofted" width="333" height="129"></a>
       <div class="nav-links">
@@ -87,7 +88,7 @@
       </div>
     </section>
 
-    <section class="market wrap" id="market">
+    <section class="market wrap" id="market" tabindex="-1">
       <div class="market-head">
         <div>
           <div class="eyebrow">The latest from the fairway</div>
@@ -126,7 +127,7 @@
         <button class="icon-button" type="button" data-close-dialog aria-label="Close listing details"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
       <div class="dialog-visual" id="dialog-visual"></div>
-      <div id="photo-gallery" class="photo-gallery" aria-label="Listing photos"></div>
+      <div id="photo-gallery" class="photo-gallery" role="group" aria-label="Listing photos"></div>
       <p id="dialog-specs" class="golf-specs"></p>
       <div class="seller-line"><span id="dialog-location"></span><span id="dialog-condition"></span></div>
 <p id="seller-rating" class="estimate-note"></p>

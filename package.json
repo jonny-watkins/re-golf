@@ -21,6 +21,7 @@
     "test:returns:browser": "tsx scripts/test-returns-browser.ts",
     "test:declined:browser": "tsx scripts/test-declined-card-browser.ts",
     "test:csp:browser": "tsx scripts/test-csp-browser.ts",
+    "test:a11y:browser": "tsx scripts/test-accessibility-browser.ts",
     "test:listing:browser": "tsx scripts/test-listing-page-browser.ts",
     "db:status": "node scripts/db.mjs status",
     "db:plan": "node scripts/db.mjs plan",
@@ -32,6 +33,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
+    "compression": "^1.8.2",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.4",
@@ -42,8 +44,10 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
+    "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",
+    "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
     "playwright": "^1.65.1",
     "prettier": "^3.10.1",

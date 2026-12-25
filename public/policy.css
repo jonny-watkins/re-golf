@@ -8,6 +8,7 @@ h1 { font-size: 2rem; line-height: 1.2; margin: 18px 0 10px; }
 h2 { font-size: 1.2rem; margin: 30px 0 8px; }
 li { margin-bottom: 8px; }
 a { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px #fff; }
 table { width: 100%; border-collapse: collapse; font-size: .93rem; }
 th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid #e3e6df; }
 .draft { background: #fff4e5; border: 1px solid #f0c890; border-radius: 10px; padding: 12px 14px; font-size: .9rem; }
