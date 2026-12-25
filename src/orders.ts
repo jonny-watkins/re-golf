@@ -388,7 +388,7 @@ export function setupOrders(
         if (order.partial_offer_pence) {
           const offer = order.partial_offer_pence;
           const back = offer + Math.round((order.fee_pence * offer) / order.item_pence);
-          button(actions, `Accept ${money(back)} and keep the item`, act(order, 'accept_partial'), true);
+          button(actions, `Accept ${money(back)} and keep the item`, act(order, 'accept_partial', String(offer)), true);
           button(actions, 'Decline the offer', act(order, 'decline_partial'));
         }
         if (order.return_label_at && order.return_by && !order.return_posted_at) {

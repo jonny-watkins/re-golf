@@ -218,7 +218,9 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
       assert.deepEqual([after.status, after.partial_offer_pence], ['disputed', null]);
       await settle(seller, 'offer_partial', order, '2000');
       await assert.rejects(settle(seller, 'accept_partial', order), /Buyer action only/);
-      after = await settle(buyer, 'accept_partial', order);
+      // The buyer accepts the amount they were shown. If the seller has changed the offer since, it is refused.
+      await assert.rejects(settle(buyer, 'accept_partial', order, '3000'), /seller has changed the offer/);
+      after = await settle(buyer, 'accept_partial', order, '2000');
       // £20 of the £100 item, plus the same fifth of the buyer protection fee (£5.70 → £1.14).
       assert.deepEqual(
         [after.status, after.funds, after.partial_item_pence, after.partial_refund_pence, after.partial_offer_pence],
