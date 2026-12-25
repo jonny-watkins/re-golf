@@ -7,6 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createApp } from '../server/app';
 import { readConfig } from '../server/config';
 import { handlePaymentEvent, settleOrders } from '../server/orders';
+import { flushErrorReports, startErrorMonitor, stopErrorMonitor } from '../server/error-monitor';
 import { stripePayments, sellerAmount, type OrderRow, type PaymentEvent, type Payments } from '../server/payments';
 
 type Row = Record<string, any>;
@@ -250,7 +251,7 @@ test('a paid event must match the order total before the order is confirmed', as
 });
 
 // Rules: FEE-05, FEE-06, PAY-02 (docs/rules-register.md)
-test('settlement refunds and releases what the database has decided, and nothing else', async () => {
+test('settlement refunds and releases what the database has decided, and nothing else', async t => {
   const moved: string[] = [];
   const payments = {
     accountReady: async (account: string) => account === 'acct_4',
@@ -296,7 +297,26 @@ test('settlement refunds and releases what the database has decided, and nothing
       { seller_id: 's4', provider_account: 'acct_4', payouts_enabled: false },
     ],
   });
+  const reported: string[] = [];
+  startErrorMonitor({
+    endpoint: 'https://monitor.invalid/',
+    key: 'made-up',
+    release: '',
+    site: 'test',
+    send: async (_url, init) => {
+      const event = JSON.parse(String(init?.body).split('\n')[2]);
+      reported.push(`${event.exception.values[0].value} (${event.extra.order})`);
+      return new Response('{}');
+    },
+  });
+  t.after(stopErrorMonitor);
   const result = await settleOrders(admin.client, payments);
+  // A payment that could not be made is reported to the owner, not only written to the log.
+  await flushErrorReports();
+  assert.deepEqual(reported, [
+    'Partial refund failed for order: provider unavailable (partial-broken)',
+    'Release failed for order: provider unavailable (broken)',
+  ]);
   // The seller receives the item price plus delivery; the buyer fee stays with the platform.
   // 'missed-webhook': the seller finished onboarding but the status event never arrived; settlement re-checks.
   assert.deepEqual(moved, [

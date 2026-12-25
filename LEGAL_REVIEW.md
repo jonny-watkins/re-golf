@@ -78,6 +78,7 @@ First-pass review of `public/terms.html`, `public/privacy.html` and `public/buye
 | Render | hosting | Frankfurt (EU), covered by UK adequacy for the EEA |
 | Resend | outgoing email | US company; check its UK transfer mechanism (Data Privacy Framework UK Extension or IDTA/Addendum) |
 | Sendcloud | postage labels and tracking (planned) | Dutch company (EEA, covered by UK adequacy); check where carrier data goes and its DPA |
+| Sentry | records server faults (technical details and order references; no names, addresses or messages) | US company; choose the EU (Germany) data region when the account is made, and check its DPA |
 | ImprovMX / mailbox provider | incoming support email | check location and DPA; replace with a business mailbox before launch |
 
 ## 4. Questions for the adviser

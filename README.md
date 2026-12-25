@@ -39,6 +39,7 @@ Copy `.env.example` to `.env` and fill it in. Without it the app runs with examp
 | `npm run test:orders:live` | The whole order flow against the preview and Stripe's sandbox |
 | `npm run test:orders:browser` | A real purchase in a headless browser, including Stripe's payment page |
 | `npm run test:a11y:browser` | With the built site running: automated accessibility rules on every screen, the whole site used from the keyboard only, and the download size and waiting time on a slow mobile connection. Add the test site's address to check it there. Uses one test account, which it removes |
+| `npm run test:error-monitor` | Sends one made-up fault to the error monitoring service, to prove the address in `.env` works and the alert email arrives. Changes no data |
 | `npm run test:csp:browser` | With the built site running (`npm run build`, then `npm start`): the content security policy refuses nothing the pages need. Add the test site's address to check it there. Changes no data |
 | `npm run test:declined:browser` | A declined card in a headless browser: Stripe refuses it, nothing is charged, the item stays reserved, and a second card completes the order |
 | `npm run test:returns:browser` | Settling a reported problem with a tracked return, a photo of the problem and unread messages, clicked through in a browser |
@@ -61,3 +62,4 @@ See `.env.example` for every setting. The important ones:
 - `SUPABASE_DB_URL`: only for the `db:` commands. The database connection string including its password; never commit it.
 - `ADMIN_EMAILS`: who may open the Support screen.
 - `EMAIL_API_KEY`, `EMAIL_FROM`: order and message emails. Nothing is sent until both are set.
+- `ERROR_MONITOR_DSN`: error monitoring. Server faults (a refund or payout that failed, a request that broke) are sent to Sentry, which emails the owner. Until it is set they go to the server log only. Nothing about the person is sent, and email addresses and keys are removed first.

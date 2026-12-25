@@ -22,6 +22,7 @@
     "test:declined:browser": "tsx scripts/test-declined-card-browser.ts",
     "test:csp:browser": "tsx scripts/test-csp-browser.ts",
     "test:a11y:browser": "tsx scripts/test-accessibility-browser.ts",
+    "test:error-monitor": "tsx scripts/send-test-error.ts",
     "test:listing:browser": "tsx scripts/test-listing-page-browser.ts",
     "db:status": "node scripts/db.mjs status",
     "db:plan": "node scripts/db.mjs plan",

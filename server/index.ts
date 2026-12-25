@@ -6,9 +6,13 @@ import { listingPages } from './pages.js';
 import { createApp } from './app.js';
 import { readConfig } from './config.js';
 import { contentSecurityPolicy } from './security-headers.js';
+import { flushErrorReports, readErrorMonitorSettings, reportError, startErrorMonitor } from './error-monitor.js';
 import { builtSiteFiles } from './static-files.js';
 
 const config = readConfig(process.env);
+// Server faults are sent to the monitoring service once its address is set; until then they go to the log only.
+const monitoring = readErrorMonitorSettings(process.env);
+if (monitoring) startErrorMonitor({ ...monitoring, site: new URL(config.origin).host });
 const app = createApp(config);
 const built = import.meta.url.endsWith('/server.js');
 if (built) {
@@ -44,9 +48,7 @@ if (settle) {
       .then(result => {
         if (Object.values(result).some(Boolean)) console.log('Order settlement:', JSON.stringify(result));
       })
-      .catch(error =>
-        console.error('Order settlement failed:', error instanceof Error ? error.message : 'Unknown error'),
-      );
+      .catch(error => reportError('Order settlement failed', error));
   setTimeout(run, 15_000).unref();
   setInterval(run, 5 * 60_000).unref();
 }
@@ -60,7 +62,7 @@ if (sendEmails) {
         .then(result => {
           if (result.sent || result.failed) console.log('Emails:', JSON.stringify(result));
         })
-        .catch(error => console.error('Email run failed:', error instanceof Error ? error.message : 'Unknown error')),
+        .catch(error => reportError('Email run failed', error)),
     60_000,
   ).unref();
 }
@@ -73,7 +75,7 @@ if (cleanUp) {
       .then(result => {
         if (Object.values(result).some(Boolean)) console.log('Clean-up:', JSON.stringify(result));
       })
-      .catch(error => console.error('Clean-up failed:', error instanceof Error ? error.message : 'Unknown error'));
+      .catch(error => reportError('Clean-up failed', error));
   setTimeout(run, 60_000).unref();
   setInterval(run, 6 * 60 * 60_000).unref();
 }
@@ -82,5 +84,10 @@ function shutdown() {
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(1), 10_000).unref();
 }
+// A fault nothing caught still stops the server, as before, but is reported first.
+process.once('uncaughtException', error => {
+  reportError('Server stopped by an unexpected fault', error);
+  void Promise.race([flushErrorReports(), new Promise(done => setTimeout(done, 3000))]).finally(() => process.exit(1));
+});
 process.once('SIGTERM', shutdown);
 process.once('SIGINT', shutdown);

@@ -49,6 +49,7 @@ Nothing here has been done yet. The current preview, database and Stripe sandbox
   | `ALLOW_LIVE_PAYMENTS` | `true` (the app refuses live keys without it) |
   | `ADMIN_EMAILS` | support administrators' sign-in emails, comma-separated |
   | `EMAIL_API_KEY`, `EMAIL_FROM` | from step 4 |
+  | `ERROR_MONITOR_DSN` | the DSN address of a Sentry project made for the live site (a separate project from the test site's, so live alerts stand out) |
   | `PREVIEW_ACCESS_PASSWORD` | a long password for now; remove it at step 6 to open the site |
   | `COMPANY_NUMBER`, `REGISTERED_OFFICE` | shown in the site footer; the law requires both on the website (see LEGAL_REVIEW.md) |
 
