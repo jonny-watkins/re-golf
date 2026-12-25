@@ -1,0 +1,2 @@
+# One line per finding that is not a secret: the Fingerprint gitleaks prints
+# for it. Prefer a rule in .gitleaks.toml when a whole kind of value is safe.
