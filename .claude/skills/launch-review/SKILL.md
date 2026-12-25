@@ -47,6 +47,7 @@ These are what CI runs. A failure here blocks everything else; find the cause be
    - `npm run test:orders:live` — quote, two buyers racing, payment held, tracking, 48-hour hold, release,
      payout, problem and refund, returns, support decisions.
    - `npm run test:orders:browser` — a real browser lists an item and buys it with Stripe's test card.
+   - `npm run test:declined:browser` — a declined card on Stripe's page, then a second card that works.
    - `npm run test:returns:browser` — the return flow as buyer and seller, with photos.
    - `npm run test:listing:browser` — listing pages, sharing, link previews.
    - `npx tsx scripts/test-social-live.ts`, `npx tsx scripts/test-photos-live.ts`,
@@ -55,7 +56,7 @@ These are what CI runs. A failure here blocks everything else; find the cause be
    accounts and remove them.
 
 Not covered by scripts, so say so each time until done by hand: Stripe's seller payout form (CAPTCHA), a
-declined card, a real bank chargeback, reading each email in a real inbox, a real parcel's tracking link.
+real bank chargeback, reading each email in a real inbox, a real parcel's tracking link.
 
 ## 4. Code review of the risky parts
 
