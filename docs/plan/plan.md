@@ -151,7 +151,6 @@ Carried over from the launch checklist of 17 November 2026:
 - Every signed-in request asks Supabase to check the sign-in over the network. Acceptable now; check it locally if the site feels slow.
 - A buyer or seller who queries the database directly can read Stripe's reference numbers on their own orders. They are not secrets, but could be hidden.
 - Check that a reserved or sold item's main photo still shows to its buyer and seller on the Orders screen; the old checklist raised it and later said orders show the photo.
-- A buyer who comes back from a payment that was not completed sees the prompts for sellers ("Set up payouts", "Add sending address") above their own purchase on the Orders screen. Consider showing the purchase first (seen in task 14, 25 December 2026).
 - Listen to the whole site with a real screen reader (NVDA on Windows, VoiceOver on an iPhone). Task 19's check proves the names and labels a screen reader needs are there, not that the site is comfortable to use with one.
 - Extend `npm run test:a11y:browser` to the screens it does not reach: an order being paid, sent and returned, and the support screens.
 - Emails and spam (from task 20): send the samples to an Outlook or Hotmail inbox and a Yahoo inbox, which have not been tried. During the invited pilot, ask the first members whether their emails arrived, and tell them to check spam once and mark Relofted as "not spam".
