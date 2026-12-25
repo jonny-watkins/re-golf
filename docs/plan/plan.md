@@ -20,7 +20,7 @@ This is the **only current plan** for the golf club marketplace.
 
 ## Next task
 
-Task 3.
+Task 5.
 
 ## Goals
 
@@ -56,11 +56,12 @@ it and say when.
 |---|---|---|---|---|
 | 1 | Read the code as it stands and fill in the **TO FILL IN** parts of `AGENTS.md` ("Where things live", how to run the tests). | – | done | With the kit's set-up, 25 December 2026 |
 | 2 | Fill in `scripts/hooks/guard.config.mjs`: the protected branch, and what names production on the chosen host. | Q1 | done | With the kit's set-up, 25 December 2026. The live site's names are added by task 7. |
-| 3 | List the business rules the code already enforces in `docs/rules-register.md`, each marked `inherited`. | 1 | todo | |
+| 3 | List the business rules the code already enforces in `docs/rules-register.md`, each marked `inherited`. | 1 | done | 49 rules listed, 25 December 2026. None was found that only the browser decides. |
 | 4 | Add a pull request check on GitHub that runs the tests. | 1 | done | Already there before the kit: `.github/workflows/ci.yml` |
 | 5 | Bring the open items of `LAUNCH_CHECKLIST.md` into this plan, so there is one plan. Update `README.md` and the `launch-review` skill to point here, and delete `docs/archive/`. | 3 | todo | |
 | 6 | The owner looks over the `payments` branch and it is merged into `main`, so that new branches can start from `main` as `AGENTS.md` asks. Until then, branch from `payments`. | – | todo | |
 | 7 | When the live Render service and Supabase project exist, add their names to `scripts/hooks/guard.config.mjs`. | `GO_LIVE.md` steps 1 and 3 | todo | |
+| 8 | Name each rule's ID from `docs/rules-register.md` in the test that proves it, and add tests for the two rules that have none: ORD-03 (the limit of 10 checkouts an hour) and ORD-13 (UK delivery addresses only). | 3 | todo | |
 
 ## Questions for the business
 
