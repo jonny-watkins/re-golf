@@ -42,6 +42,7 @@ Copy `.env.example` to `.env` and fill it in. Without it the app runs with examp
 | `npm run test:error-monitor` | Sends one made-up fault to the error monitoring service, to prove the address in `.env` works and the alert email arrives. Changes no data |
 | `npm run test:csp:browser` | With the built site running (`npm run build`, then `npm start`): the content security policy refuses nothing the pages need. Add the test site's address to check it there. Changes no data |
 | `npm run test:declined:browser` | A declined card in a headless browser: Stripe refuses it, nothing is charged, the item stays reserved, and a second card completes the order |
+| `npm run test:conversation:browser` | Three temporary members on the test site: two ask a seller about a club, the seller answers, one buys. Saves a picture of each screen and the text of every email queued in `artifacts/conversation-flow/`, to be read by eye. Removes what it creates |
 | `npm run test:returns:browser` | Settling a reported problem with a tracked return, a photo of the problem and unread messages, clicked through in a browser |
 | `npm run test:listing:browser` | A listing's own page: shared link, link preview, Back and Forward |
 | `npm run orders:reconcile` | Stripe's records match the orders table and no refund, payout, deadline or email is stuck |
