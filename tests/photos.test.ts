@@ -11,6 +11,7 @@ import { createApp } from '../server/app';
 import { readConfig } from '../server/config';
 import { listingInput, maxPhotoBytes } from '../shared/listings';
 
+// Rule: LIST-06 (docs/rules-register.md)
 test('photo processing decodes, orients, resizes and strips metadata', async () => {
   const input = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: 'green' } })
     .jpeg()
@@ -33,6 +34,7 @@ test('photo processing decodes, orients, resizes and strips metadata', async () 
   }
 });
 
+// Rule: LIST-06 (docs/rules-register.md)
 test('photo processing rejects disguised, oversized, empty and corrupt files', async () => {
   for (const bytes of [
     Buffer.alloc(0),
@@ -48,6 +50,7 @@ test('photo processing rejects disguised, oversized, empty and corrupt files', a
   await assert.rejects(normalisePhoto(jpeg.subarray(0, 40)));
 });
 
+// Rule: LIST-05 (docs/rules-register.md)
 test('golf details accept optional values and reject invalid enums and lofts', () => {
   const base = {
     name: 'Driver',
@@ -220,6 +223,7 @@ test('photo migration protects data and serialises photo management', async t =>
         [alice],
       )
     ).rows[0].id;
+    // Rule: LIST-05 (docs/rules-register.md)
     await t.test('golf fields persist and database constraints reject forged values', async () => {
       assert.equal(
         (await db.query<{ loft: string }>('select loft from public.listings where id=$1', [listing])).rows[0].loft,
@@ -247,6 +251,7 @@ test('photo migration protects data and serialises photo management', async t =>
         /row-level security/,
       );
     });
+    // Rule: LIST-06 (docs/rules-register.md)
     await t.test('only verified owners can reserve and six slots are enforced', async () => {
       await as('service_role');
       await assert.rejects(action('reserve', null, bob), /Listing unavailable/);

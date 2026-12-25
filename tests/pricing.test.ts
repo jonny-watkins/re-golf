@@ -51,6 +51,7 @@ test('minimum buyer fee, and only sellers who can be paid can be bought from', a
     const cheap = await newListing(1000),
       dear = await newListing(10000);
 
+    // Rule: PAY-04 (docs/rules-register.md)
     await t.test('an item cannot be quoted or reserved until the seller can be paid', async () => {
       await assert.rejects(act('quote', cheap), /not finished setting up payments/);
       await assert.rejects(act('reserve', cheap), /not finished setting up payments/);
@@ -62,6 +63,7 @@ test('minimum buyer fee, and only sellers who can be paid can be bought from', a
       assert.equal((await act('quote', cheap)).item_pence, 1000);
     });
 
+    // Rules: FEE-01, FEE-02 (docs/rules-register.md)
     await t.test('the fee is fixed plus a percentage, but never below the minimum', async () => {
       // 70p + 5% of £10 is £1.20, so the £3 minimum applies.
       const low = await act('quote', cheap);

@@ -5,6 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { parcelForCategory, sendingAddressInput, tidyPostcode } from '../shared/parcels';
 import { listingInput } from '../shared/listings';
 
+// Rule: LIST-08 (docs/rules-register.md)
 test('parcel sizes follow the category and are checked', () => {
   assert.equal(parcelForCategory('Drivers'), 'long');
   assert.equal(parcelForCategory('Woods'), 'long');
@@ -23,6 +24,7 @@ test('parcel sizes follow the category and are checked', () => {
   assert.throws(() => listingInput.parse({ ...base, parcel_size: 'huge' }));
 });
 
+// Rule: ORD-16 (docs/rules-register.md)
 test('sending addresses are tidied and checked', () => {
   assert.equal(tidyPostcode(' ls14ap '), 'LS1 4AP');
   assert.equal(tidyPostcode('sw1a 1aa'), 'SW1A 1AA');
@@ -51,6 +53,7 @@ test('sending addresses are tidied and checked', () => {
     assert.equal(sendingAddressInput.safeParse(bad).success, false, JSON.stringify(bad));
 });
 
+// Rules: LIST-08, ORD-16 (docs/rules-register.md)
 test('database: parcel sizes and private sending addresses', async () => {
   const db = new PGlite();
   const seller = '11111111-1111-4111-8111-111111111111',

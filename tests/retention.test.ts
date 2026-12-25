@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { retentionDays, runRetention } from '../server/retention';
 import { assertDevelopmentOnly, developmentProject } from '../scripts/dev-guard';
 
+// Rule: ACC-08 (docs/rules-register.md)
 test('clean-up removes only records past their retention period and never orders', async () => {
   const now = Date.parse('2026-12-31T12:00:00Z');
   const daysAgo = (days: number) => new Date(now - days * 86_400_000).toISOString();

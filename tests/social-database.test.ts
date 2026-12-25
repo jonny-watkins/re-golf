@@ -54,6 +54,7 @@ test('favourites and messaging database authorization and abuse controls', async
       await as('', 'anon');
       await assert.rejects(run('select * from public.favourites'), /permission denied/);
     });
+    // Rule: ACC-01 (docs/rules-register.md)
     await t.test('conversation parties and listing title are authoritative', async () => {
       await as(buyer);
       await assert.rejects(
@@ -83,6 +84,7 @@ test('favourites and messaging database authorization and abuse controls', async
         /privilege|security/,
       );
     });
+    // Rule: ACC-01 (docs/rules-register.md)
     await t.test('only participants send and read; messages cannot be edited, forged or deleted', async () => {
       await as(buyer);
       await send(buyer, '<script>plain text</script>');
@@ -98,6 +100,7 @@ test('favourites and messaging database authorization and abuse controls', async
       assert.equal((await run('select * from public.messages')).rows.length, 0);
       await assert.rejects(send(outsider), /privilege|security/);
     });
+    // Rule: ACC-03 (docs/rules-register.md)
     await t.test('blocking is bilateral, cannot be removed by the blocked party and preserves history', async () => {
       await as(buyer);
       await run('insert into public.user_blocks(blocker_id,blocked_id) values($1,$2)', [buyer, seller]);
@@ -131,6 +134,7 @@ test('favourites and messaging database authorization and abuse controls', async
       await as(seller);
       assert.equal((await run('select * from public.conversation_reports')).rows.length, 0);
     });
+    // Rule: ACC-02 (docs/rules-register.md)
     await t.test('direct database sending has a per-account rate limit', async () => {
       await as(seller);
       for (let i = 0; i < 19; i++) await send(seller);

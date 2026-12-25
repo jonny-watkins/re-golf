@@ -141,6 +141,7 @@ test('suspension, deletion and the email queue', async t => {
       await assert.rejects(db.query('select * from public.email_outbox'), /permission denied/);
     });
 
+    // Rules: ACC-04, LIST-01, ORD-01 (docs/rules-register.md)
     await t.test('a suspended member cannot list, message or trade; restoring them undoes it', async () => {
       await admin('update public.profiles set suspended_at=now() where id=$1', [seller]);
       await assert.rejects(newListing(seller), /row-level security/);
@@ -165,6 +166,7 @@ test('suspension, deletion and the email queue', async t => {
       assert.equal((await act(buyer, 'reserve', { listing })).status, 'awaiting_payment');
     });
 
+    // Rule: ACC-04 (docs/rules-register.md)
     await t.test('orders already under way continue for a suspended seller', async () => {
       const order = (await admin("select id from public.orders where status='awaiting_payment' limit 1")).rows[0].id;
       await system('payment_succeeded', order, 'pi_3');
