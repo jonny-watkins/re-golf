@@ -22,7 +22,7 @@ This is the **only current plan** for the golf club marketplace.
 
 ## Next task
 
-Task 14.
+Task 17.
 
 ## Goals
 
@@ -69,7 +69,7 @@ it and say when.
 | 11 | In-app postage, part 3: tracking updates from Sendcloud mark an order posted and delivered. | 10 | todo | |
 | 12 | In-app postage, stage 2: return labels bought in the app, and extra cover based on the item price. | 11 | todo | |
 | 13 | Delete the photos of a reported problem a set time after the order is settled. | Q11 | todo | |
-| 14 | Check in a browser on the test site what a buyer sees when their card is declined. | – | todo | |
+| 14 | Check in a browser on the test site what a buyer sees when their card is declined. | – | done | 25 December 2026, `npm run test:declined:browser`, passed on the test site. Stripe says "Your card was declined. Try another card." and keeps the buyer on its page; nothing is charged and the item stays reserved. Back on Relofted the buyer is told "Payment was not completed" and offered Pay and Cancel. A second card then completed the order, with one successful charge. |
 | 15 | Send one of each email to a real inbox (`npx tsx scripts/send-sample-emails.ts <address>`) and check the wording, the links and whether any lands in spam. None has been read in a real inbox yet. | – | todo | |
 | 16 | Bring the development database under the migration tool: run `npm run db:baseline` once and confirm `npm run db:status`. The commands have not yet been run against a real database. | O5 | todo | |
 | 17 | Tighten the site's content security policy (the browser rule for what the page may load) before the live site opens. | – | todo | |
@@ -133,3 +133,4 @@ Carried over from the launch checklist of 17 November 2026:
 - Every signed-in request asks Supabase to check the sign-in over the network. Acceptable now; check it locally if the site feels slow.
 - A buyer or seller who queries the database directly can read Stripe's reference numbers on their own orders. They are not secrets, but could be hidden.
 - Check that a reserved or sold item's main photo still shows to its buyer and seller on the Orders screen; the old checklist raised it and later said orders show the photo.
+- A buyer who comes back from a payment that was not completed sees the prompts for sellers ("Set up payouts", "Add sending address") above their own purchase on the Orders screen. Consider showing the purchase first (seen in task 14, 25 December 2026).

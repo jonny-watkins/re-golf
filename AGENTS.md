@@ -134,8 +134,9 @@ for someone who is not a developer.
   database, Stripe test mode). To check it as each kind of user:
   `npm run test:orders:live` (buyer, seller and support administrator through
   a whole order, refund and return), `npm run test:orders:browser` (a real
-  purchase in a browser), `npm run test:returns:browser` (a return, as buyer
-  and seller) and `npm run test:listing:browser` (a listing's own page).
+  purchase in a browser), `npm run test:declined:browser` (a declined card,
+  then a second card that works), `npm run test:returns:browser` (a return, as
+  buyer and seller) and `npm run test:listing:browser` (a listing's own page).
   They create and delete their own test data, and refuse to run against
   anything but the development database and Stripe test keys
   (`scripts/dev-guard.ts`): never weaken that. The skill `launch-review` runs
