@@ -7,3 +7,6 @@ public/
 index.html
 *.md
 .vscode/
+# Starter-kit hook scripts keep their own style, so they stay comparable with the kit.
+scripts/hooks/
+scripts/install-git-hooks.mjs

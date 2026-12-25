@@ -1,0 +1,10 @@
+# gitleaks settings: the default rules, plus values known not to be secrets.
+# One-off false positives go in .gitleaksignore by Fingerprint.
+[extend]
+useDefault = true
+
+# Example of allowing a kind of value that is not a secret:
+# [[allowlists]]
+# description = "Public identifiers that look like keys but are not secrets"
+# regexTarget = "match"
+# regexes = ['''pk_test_[A-Za-z0-9]+''']

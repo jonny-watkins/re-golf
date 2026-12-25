@@ -1,0 +1,4 @@
+#!/bin/sh
+# Secret scan and AI review of every commit; see
+# scripts/hooks/git-commit-msg.mjs. Git for Windows runs this with its own sh.
+exec node "$(git rev-parse --show-toplevel)/scripts/hooks/git-commit-msg.mjs" "$1"

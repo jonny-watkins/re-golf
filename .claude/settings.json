@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/guard.mjs\"",
+            "timeout": 60,
+            "statusMessage": "Checking for secrets and protected actions..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*git*commit*)",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/commit-review.mjs\"",
+            "timeout": 600,
+            "statusMessage": "Reviewing staged changes before commit..."
+          }
+        ]
+      }
+    ]
+  }
+}
