@@ -11,6 +11,7 @@ import { socialRoutes } from './social.js';
 import { HttpError } from './errors.js';
 import { listingSaveError } from './listing-errors.js';
 import { reportError } from './error-monitor.js';
+import { oneAtATime } from './one-at-a-time.js';
 import { orderRoutes, paymentWebhook, settleOrders } from './orders.js';
 import { stripePayments, type Payments } from './payments.js';
 import { adminRoutes } from './admin.js';
@@ -122,7 +123,8 @@ export function createApp(
   // Before the rate limiter and JSON parser: provider retries must not be throttled, and the signature covers the raw body.
   if (payments && storageAdmin) {
     paymentWebhook(app, storageAdmin, payments);
-    jobs.settleOrders = () => settleOrders(storageAdmin, payments);
+    // Never two at once: the timer and a support decision can both ask for a run.
+    jobs.settleOrders = oneAtATime(() => settleOrders(storageAdmin, payments));
   }
   app.use(
     '/api',
@@ -544,8 +546,9 @@ export function createApp(
   if (storageAdmin) {
     accountRoutes(app, authenticated, storageAdmin, payments);
     const sender = emailOverride || (config.emailApiKey ? resendSender(config.emailApiKey, config.emailFrom) : null);
-    jobs.cleanUp = () => runRetention(storageAdmin);
-    if (sender) jobs.sendEmails = () => sendPendingEmails(storageAdmin, sender, config.origin);
+    jobs.cleanUp = oneAtATime(() => runRetention(storageAdmin));
+    // Never two at once: a slow run that met the next minute's timer would send the same emails twice.
+    if (sender) jobs.sendEmails = oneAtATime(() => sendPendingEmails(storageAdmin, sender, config.origin));
   }
   if (storageAdmin && config.adminEmails.length)
     adminRoutes(app, authenticated, storageAdmin, config.adminEmails, jobs.settleOrders);
