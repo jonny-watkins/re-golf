@@ -10,6 +10,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { readConfig } from '../server/config.js';
+import { missing } from '../server/db.js';
+import { expectedMoney } from '../server/reconcile-expect.js';
 
 const config = readConfig(existsSync('.env') ? (dotenv.parse(readFileSync('.env')) as NodeJS.ProcessEnv) : process.env);
 if (!config.stripeSecretKey) throw new Error('Set the Stripe keys in .env first.');
@@ -31,15 +33,19 @@ type Order = {
   payment_ref: string | null;
   seller_id: string;
   updated_at: string;
+  partial_item_pence?: number | null;
+  partial_refund_pence?: number | null;
 };
 
-const { data, error } = await admin
-  .from('orders')
-  .select('id,title,status,funds,total_pence,item_pence,delivery_pence,payment_ref,seller_id,updated_at')
-  .gte('created_at', since.toISOString())
-  .order('created_at');
+const columns = 'id,title,status,funds,total_pence,item_pence,delivery_pence,payment_ref,seller_id,updated_at';
+const read = (select: string) =>
+  admin.from('orders').select(select).gte('created_at', since.toISOString()).order('created_at');
+// An accepted partial refund changes what Stripe should show. Its columns arrive with a later migration.
+let found = await read(columns + ',partial_item_pence,partial_refund_pence');
+if (found.error && missing(found.error)) found = await read(columns);
+const { data, error } = found;
 if (error) throw new Error('Orders could not be read: ' + error.code);
-const orders = data as Order[];
+const orders = data as unknown as Order[];
 const problems: string[] = [],
   pending: string[] = [];
 const totals = { charged: 0, refunded: 0, paidToSellers: 0, held: 0 };
@@ -62,7 +68,6 @@ for (const order of orders) {
   let transferred = 0;
   for await (const transfer of stripe.transfers.list({ transfer_group: order.id, limit: 100 }))
     transferred += transfer.amount - transfer.amount_reversed;
-  const sellerShare = order.item_pence + order.delivery_pence;
   if (intent.status !== 'succeeded' || intent.amount_received !== order.total_pence)
     problems.push(
       `${label}: Stripe charged ${money(intent.amount_received)} (${intent.status}), order total is ${money(order.total_pence)}`,
@@ -78,18 +83,14 @@ for (const order of orders) {
   const waitingMinutes = (Date.now() - Date.parse(order.updated_at)) / 60_000;
   switch (order.funds) {
     case 'held':
-      expect(0, 0);
-      totals.held += order.total_pence;
-      break;
     case 'released':
-      expect(0, sellerShare);
-      break;
     case 'refunded':
-      expect(order.total_pence, 0);
+    case 'reversed': {
+      const want = expectedMoney(order)!;
+      expect(want.refunded, want.transferred);
+      if (order.funds === 'held') totals.held += order.total_pence;
       break;
-    case 'reversed':
-      expect(0, 0);
-      break;
+    }
     case 'release_due':
     case 'refund_due':
     case 'reversal_due':

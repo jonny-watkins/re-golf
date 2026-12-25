@@ -1,0 +1,32 @@
+/** The money columns of an order that the reconciliation check compares with Stripe. */
+export type SettledOrder = {
+  funds: string;
+  total_pence: number;
+  item_pence: number;
+  delivery_pence: number;
+  /** Set when the buyer accepted a partial refund: the part of the item price given back, and the whole amount refunded. */
+  partial_item_pence?: number | null;
+  partial_refund_pence?: number | null;
+};
+
+/**
+ * What Stripe should show for an order whose money has stopped moving: how much went back to the buyer
+ * and how much the seller has. Null while money is still held in between (due, or an unknown state).
+ */
+export function expectedMoney(order: SettledOrder): { refunded: number; transferred: number } | null {
+  const partRefund = order.partial_refund_pence ?? 0;
+  const sellerShare = order.item_pence + order.delivery_pence - (order.partial_item_pence ?? 0);
+  switch (order.funds) {
+    case 'held':
+      return { refunded: 0, transferred: 0 };
+    case 'released':
+      return { refunded: partRefund, transferred: sellerShare };
+    case 'refunded':
+      return { refunded: order.total_pence, transferred: 0 };
+    case 'reversed':
+      // The payout was taken back. A partial refund already made stays with the buyer.
+      return { refunded: partRefund, transferred: 0 };
+    default:
+      return null;
+  }
+}

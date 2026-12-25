@@ -2,6 +2,8 @@ import type { Express, Request } from 'express';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { missing } from './db.js';
+import { reportError } from './error-monitor.js';
 import { HttpError } from './errors.js';
 import type { Payments } from './payments.js';
 
@@ -37,24 +39,43 @@ export async function closeAccount(admin: SupabaseClient, userId: string, paymen
       throw new HttpError(503, 'Account deletion is not available yet. Please contact support.');
     throw new Error('Profile update failed');
   }
-  // Everything below is tidy-up; the account is already unable to act.
-  const listings = await admin.from('listings').select('id').eq('seller_id', userId);
-  const listingIds = (listings.data || []).map(row => row.id as string);
-  await admin.from('listings').update({ status: 'archived' }).eq('seller_id', userId).eq('status', 'active');
+  // Everything below is tidy-up; the account is already unable to act. A step that fails must not stop the
+  // rest, but the member has been promised these details are removed, so the owner is told. The report
+  // names the step only, never the member.
+  const tidy = async <T>(what: string, step: PromiseLike<{ data: T; error: { code?: string } | null }>) => {
+    const result = await step;
+    // A table from a migration that has not been applied yet has nothing to remove.
+    if (result.error && !missing(result.error))
+      reportError(`Account deletion left something behind: ${what}`, new Error(result.error.code || 'database error'));
+    return result.data;
+  };
+  const listings = await tidy(
+    'listings could not be read',
+    admin.from('listings').select('id').eq('seller_id', userId),
+  );
+  const listingIds = (listings || []).map(row => row.id as string);
+  await tidy(
+    'listings still on sale',
+    admin.from('listings').update({ status: 'archived' }).eq('seller_id', userId).eq('status', 'active'),
+  );
   // Removing photo rows queues the stored files for the existing cleanup job.
-  if (listingIds.length) await admin.from('listing_photos').delete().in('listing_id', listingIds);
-  await admin.from('favourites').delete().eq('user_id', userId);
-  await admin.from('user_blocks').delete().eq('blocker_id', userId);
-  await admin.from('seller_addresses').delete().eq('seller_id', userId); // ignored before the table exists
-  const orders = await admin.from('orders').select('id').eq('buyer_id', userId);
-  if (orders.data?.length)
-    await admin
-      .from('order_addresses')
-      .delete()
-      .in(
-        'order_id',
-        orders.data.map(row => row.id),
-      );
+  if (listingIds.length)
+    await tidy('listing photos', admin.from('listing_photos').delete().in('listing_id', listingIds));
+  await tidy('saved items', admin.from('favourites').delete().eq('user_id', userId));
+  await tidy('blocks', admin.from('user_blocks').delete().eq('blocker_id', userId));
+  await tidy('sending address', admin.from('seller_addresses').delete().eq('seller_id', userId));
+  const orders = await tidy('orders could not be read', admin.from('orders').select('id').eq('buyer_id', userId));
+  if (orders?.length)
+    await tidy(
+      'delivery addresses',
+      admin
+        .from('order_addresses')
+        .delete()
+        .in(
+          'order_id',
+          orders.map(row => row.id),
+        ),
+    );
   const account = await admin.from('seller_accounts').select('provider_account').eq('seller_id', userId).maybeSingle();
   if (account.data && payments)
     await payments.closeSellerAccount(account.data.provider_account).catch(() => {
