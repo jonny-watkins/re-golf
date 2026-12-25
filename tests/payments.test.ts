@@ -12,7 +12,11 @@ import { stripePayments, sellerAmount, type OrderRow, type PaymentEvent, type Pa
 
 type Row = Record<string, any>;
 /** Just enough of the Supabase client for the payment code paths. */
-function fakeAdmin(tables: Record<string, Row[]>, rpcError?: (name: string, args: Row) => { code: string } | null) {
+function fakeAdmin(
+  tables: Record<string, Row[]>,
+  rpcError?: (name: string, args: Row) => { code: string } | null,
+  rpcData?: (name: string, args: Row) => unknown,
+) {
   const calls: Row[] = [];
   const from = (table: string) => {
     let rows = tables[table] || [];
@@ -55,7 +59,7 @@ function fakeAdmin(tables: Record<string, Row[]>, rpcError?: (name: string, args
   };
   const rpc = async (name: string, args: Row = {}) => {
     calls.push({ rpc: name, ...args });
-    return { data: { swept: 0 }, error: rpcError?.(name, args) ?? null };
+    return { data: rpcData ? rpcData(name, args) : { swept: 0 }, error: rpcError?.(name, args) ?? null };
   };
   return { client: { from, rpc } as unknown as SupabaseClient, calls };
 }
@@ -345,11 +349,63 @@ test('settlement refunds and releases what the database has decided, and nothing
     { rpc: 'order_system', p_action: 'refunded', p_order: 'refund', p_ref: 're_refund', p_event: null },
     { rpc: 'order_partial_refunded', p_order: 'partial', p_ref: 're_p_partial' },
     { table: 'seller_accounts', update: { payouts_enabled: true }, matched: 1 },
+    // Each order is claimed just before its seller is paid (rule PAY-08). 'broken' failed without a clear
+    // answer from the provider, so its claim is kept and the payout is tried again.
+    { rpc: 'order_claim_release', p_order: 'broken' },
+    { rpc: 'order_claim_release', p_order: 'ready' },
     { rpc: 'order_system', p_action: 'released', p_order: 'ready', p_ref: 'tr_ready', p_event: null },
+    { rpc: 'order_claim_release', p_order: 'missed-webhook' },
     { rpc: 'order_system', p_action: 'released', p_order: 'missed-webhook', p_ref: 'tr_missed-webhook', p_event: null },
+    { rpc: 'order_claim_release', p_order: 'partial' },
     { rpc: 'order_system', p_action: 'released', p_order: 'partial', p_ref: 'tr_partial', p_event: null },
+    { rpc: 'order_claim_release', p_order: 'partial-done' },
     { rpc: 'order_system', p_action: 'released', p_order: 'partial-done', p_ref: 'tr_partial-done', p_event: null },
   ]);
+});
+
+// Rule: PAY-08 (docs/rules-register.md)
+test('a seller is paid only for an order this run has claimed, and a refused payout gives the claim up', async () => {
+  const moved: string[] = [];
+  const payments = {
+    transfer: async (o: OrderRow) => {
+      if (o.id === 'refused')
+        throw Object.assign(new Error('No such destination'), { type: 'StripeInvalidRequestError' });
+      if (o.id === 'unclear') throw Object.assign(new Error('socket hang up'), { type: 'StripeConnectionError' });
+      moved.push(`transfer ${o.id}`);
+      return 'tr_' + o.id;
+    },
+  } as unknown as Payments;
+  const admin = fakeAdmin(
+    {
+      orders: [order('taken'), order('refused'), order('unclear'), order('mine')],
+      seller_accounts: [{ seller_id: 's1', provider_account: 'acct_1', payouts_enabled: true }],
+    },
+    undefined,
+    // 'taken' is being paid by another run, or support has just refunded it: the database says no.
+    (name, args) => (name === 'order_claim_release' ? args.p_order !== 'taken' : { swept: 0 }),
+  );
+  const logged = console.error;
+  console.error = () => {};
+  try {
+    const result = await settleOrders(admin.client, payments);
+    assert.deepEqual(moved, ['transfer mine']);
+    assert.deepEqual([result.released, result.failed], [1, 2]);
+  } finally {
+    console.error = logged;
+  }
+  assert.deepEqual(
+    admin.calls.filter(call => call.rpc !== 'order_sweep'),
+    [
+      { rpc: 'order_claim_release', p_order: 'taken' },
+      { rpc: 'order_claim_release', p_order: 'refused' },
+      // The provider refused outright, so no money moved: the claim is given up and support can act.
+      { rpc: 'order_unclaim_release', p_order: 'refused' },
+      // The answer was lost: the money may have moved, so the claim stays.
+      { rpc: 'order_claim_release', p_order: 'unclear' },
+      { rpc: 'order_claim_release', p_order: 'mine' },
+      { rpc: 'order_system', p_action: 'released', p_order: 'mine', p_ref: 'tr_mine', p_event: null },
+    ],
+  );
 });
 
 test('webhook endpoint bypasses the preview password but not signature checks', async () => {

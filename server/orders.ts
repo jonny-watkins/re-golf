@@ -6,6 +6,7 @@ import { reportError } from './error-monitor.js';
 import type { OrderRow, PaymentEvent, Payments } from './payments.js';
 import { rateLimit } from 'express-rate-limit';
 import { missing, must } from './db.js';
+import { claimRelease, definitelyNotPaid, unclaimRelease } from './payout-claim.js';
 import { normalisePhoto } from './images.js';
 import { maxPhotoBytes } from '../shared/listings.js';
 
@@ -278,6 +279,9 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
         continue;
       }
       try {
+        // Claim first (rule PAY-08): if another run is paying this order, or it has just been refunded or
+        // frozen, it is not paid here.
+        if (!(await claimRelease(admin, order.id))) continue;
         const ref = await payments.transfer(order, account);
         must(
           await admin.rpc('order_system', { p_action: 'released', p_order: order.id, p_ref: ref, p_event: null }),
@@ -287,6 +291,11 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
       } catch (error) {
         result.failed++;
         reportError('Release failed for order', error, { order: order.id });
+        // Only when the provider certainly did not pay. Otherwise the claim stays and the payout is tried again.
+        if (definitelyNotPaid(error))
+          await unclaimRelease(admin, order.id).catch(failure =>
+            reportError('Payout claim could not be given up for order', failure, { order: order.id }),
+          );
       }
     }
   }
