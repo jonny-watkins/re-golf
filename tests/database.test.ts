@@ -55,6 +55,7 @@ test('migration and PostgreSQL ownership rules', async t => {
       );
       await assert.rejects(db.query('select * from public.profiles'), /permission denied/);
     });
+    // Rules: LIST-01, LIST-04 (docs/rules-register.md)
     await t.test('verified sellers can create an active listing with integer pence', async () => {
       await as('authenticated', alice);
       const result = await db.query<{ id: string; price_pence: number }>(
@@ -69,6 +70,7 @@ test('migration and PostgreSQL ownership rules', async t => {
       const result = await db.query<{ id: string }>('select id from public.listings');
       assert.equal(result.rows[0].id, id);
     });
+    // Rule: LIST-02 (docs/rules-register.md)
     await t.test('another seller cannot update, archive, delete, impersonate, or see private profiles', async () => {
       await as('authenticated', bob);
       const update = await db.query('update public.listings set price_pence = 100 where id = $1 returning id', [id]);
@@ -85,6 +87,7 @@ test('migration and PostgreSQL ownership rules', async t => {
       );
       assert.equal((await db.query('select id from public.profiles where id = $1', [alice])).rows.length, 0);
     });
+    // Rule: LIST-01 (docs/rules-register.md)
     await t.test('unconfirmed accounts cannot publish even through the direct database API', async () => {
       await as('authenticated', unverified);
       await assert.rejects(
@@ -95,6 +98,7 @@ test('migration and PostgreSQL ownership rules', async t => {
         /row-level security/,
       );
     });
+    // Rule: LIST-02 (docs/rules-register.md)
     await t.test('owners cannot change ownership, IDs, timestamps, or invent a sold status', async () => {
       await as('authenticated', alice);
       await assert.rejects(
@@ -114,6 +118,7 @@ test('migration and PostgreSQL ownership rules', async t => {
         /check constraint/,
       );
     });
+    // Rules: LIST-03, LIST-04, LIST-05 (docs/rules-register.md)
     await t.test('database rejects invalid prices, blank titles, and unknown categories', async () => {
       for (const amount of [-1, 0, 2000001]) {
         await assert.rejects(

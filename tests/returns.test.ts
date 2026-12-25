@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { labelType } from '../server/orders';
 
+// Rule: ORD-11 (docs/rules-register.md)
 test('return labels are recognised by their contents, not their name', () => {
   assert.equal(labelType(Buffer.from('%PDF-1.7\n...')), 'application/pdf');
   assert.equal(labelType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])), 'image/png');
@@ -96,6 +97,7 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
     // The payout rule has its own test; here sellers do not need a payout account.
     await admin('select public.set_require_payouts(false)');
 
+    // Rule: ORD-09 (docs/rules-register.md)
     await t.test('the seller can refund straight away without asking for the item back', async () => {
       const order = await disputed();
       await assert.rejects(settle(buyer, 'refund', order), /Seller action only/);
@@ -107,6 +109,7 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
       await assert.rejects(settle(seller, 'refund', order), /no open problem/);
     });
 
+    // Rules: ORD-09, ORD-10 (docs/rules-register.md)
     await t.test('a tracked return: address, deadline, tracking, then refund when the seller has it back', async () => {
       const order = await disputed();
       await assert.rejects(settle(buyer, 'return_posted', order, tracking), /has not asked for the item back/);
@@ -137,6 +140,7 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
       assert.ok(!notes.some((row: any) => String(row.note).includes('Fairway')));
     });
 
+    // Rule: ORD-10 (docs/rules-register.md)
     await t.test('the seller is paid if the buyer does not post the item back in time', async () => {
       const order = await disputed();
       await settle(seller, 'request_return', order, address);
@@ -152,6 +156,7 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
       ]);
     });
 
+    // Rule: ORD-10 (docs/rules-register.md)
     await t.test('the buyer is refunded automatically if the seller never confirms the return', async () => {
       const order = await disputed();
       await settle(seller, 'request_return', order, address);
@@ -166,6 +171,7 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
       assert.equal(await listingStatus(order), 'archived');
     });
 
+    // Rule: ORD-09 (docs/rules-register.md)
     await t.test('asking support to decide stops the automatic deadlines', async () => {
       const order = await disputed();
       await settle(seller, 'request_return', order, address);
@@ -189,6 +195,7 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
       await assert.rejects(settle(seller, 'request_return', second, address), /support is deciding/);
     });
 
+    // Rule: ORD-09 (docs/rules-register.md)
     await t.test('the buyer can withdraw the problem, which pays the seller', async () => {
       const order = await disputed();
       await assert.rejects(settle(seller, 'withdraw', order), /Buyer action only/);
@@ -197,6 +204,7 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
       assert.deepEqual(await emails(order), ['seller:order_completed']);
     });
 
+    // Rules: FEE-06, ORD-09 (docs/rules-register.md)
     await t.test('a partial refund: the buyer keeps the item and gets part of the price and fee back', async () => {
       const order = await disputed();
       await assert.rejects(settle(buyer, 'offer_partial', order, '2000'), /Seller action only/);
@@ -258,6 +266,7 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
       assert.equal((await settle(buyer, 'withdraw', third)).partial_offer_pence, null);
     });
 
+    // Rule: ORD-11 (docs/rules-register.md)
     await t.test('the seller can pay for the return with a prepaid label, removed once settled', async () => {
       const order = await disputed();
       const label = async (user: string, id = order) => {

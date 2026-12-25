@@ -58,6 +58,7 @@ test('legal compliance rules', async t => {
     await admin('select public.set_checkout_enabled(true)');
     await admin('select public.set_require_payouts(false)');
 
+    // Rule: LIST-09 (docs/rules-register.md)
     await t.test('a seller confirms once that they sell as a private individual', async () => {
       assert.equal(
         (await admin('select private_seller_at from public.profiles where id=$1', [seller])).rows[0].private_seller_at,
@@ -69,6 +70,7 @@ test('legal compliance rules', async t => {
       assert.equal(String(again), String(first), 'the first confirmation time is kept');
     });
 
+    // Rule: LIST-10 (docs/rules-register.md)
     await t.test('members can report a listing once; not their own, and only while it is on sale', async () => {
       const item = await listing();
       const made = (await call(buyer, "select public.report_listing($1,'counterfeit','Logo looks fake') as r", [item]))
@@ -89,6 +91,7 @@ test('legal compliance rules', async t => {
       assert.equal((await db.query('select * from public.listing_reports')).rows.length, 1);
     });
 
+    // Rule: ACC-08 (docs/rules-register.md)
     await t.test('old conversations are deleted unless a report or an order keeps them', async () => {
       const make = async (item: string, ageDays: number) => {
         const conversation = (
@@ -120,6 +123,7 @@ test('legal compliance rules', async t => {
       await assert.rejects(db.query('select public.purge_old_conversations(now())'), /permission denied/);
     });
 
+    // Rules: ACC-06, ACC-07 (docs/rules-register.md)
     await t.test('tax details are validated and only the seller sees them', async () => {
       await assert.rejects(
         call(
@@ -147,6 +151,7 @@ test('legal compliance rules', async t => {
       await admin('delete from public.seller_tax_details');
     });
 
+    // Rule: ACC-06 (docs/rules-register.md)
     await t.test('near the reporting threshold a seller must add tax details before selling again', async () => {
       // 24 earlier paid sales this year: one more is still allowed.
       for (let i = 0; i < 24; i++) {

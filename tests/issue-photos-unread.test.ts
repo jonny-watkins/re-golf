@@ -125,6 +125,7 @@ test('problem photos and unread messages: database rules', async t => {
     await service('select public.order_system($1,$2,$3,null)', ['payment_succeeded', order.id, 'pi_test']);
     await act(seller, 'dispatch', { order: order.id, text: 'Royal Mail RM123456789GB' });
 
+    // Rule: ORD-12 (docs/rules-register.md)
     await t.test('photos can be added only while a problem is open, by the buyer or seller, four each', async () => {
       await assert.rejects(addPhoto(order.id, buyer), /while a problem is open/);
       await act(buyer, 'report_issue', { order: order.id, text: 'Shaft is cracked' });
@@ -141,6 +142,7 @@ test('problem photos and unread messages: database rules', async t => {
     });
 
     await t.test(
+      // Rule: ORD-12 (docs/rules-register.md)
       'only finished photos are visible, and only to the buyer and seller; the browser cannot add them',
       async () => {
         assert.equal((await as(buyer, 'select * from public.order_issue_photos')).rows.length, 0);

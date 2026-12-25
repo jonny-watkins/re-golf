@@ -76,6 +76,7 @@ test('proxy-aware API keeps separate client rate-limit buckets', async () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
 });
+// Rules: LIST-03, LIST-04, LIST-05 (docs/rules-register.md)
 test('server validation rejects forged fields and unsafe price values', () => {
   const valid = {
     name: 'Driver',

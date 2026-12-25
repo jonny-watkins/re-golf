@@ -118,6 +118,7 @@ test('payment configuration is all-or-nothing and live keys need a second switch
   );
 });
 
+// Rule: PAY-03 (docs/rules-register.md)
 test('Stripe webhooks are accepted only with a valid signature and map to order events', () => {
   const secret = 'whsec_testsecret';
   const payments = stripePayments('sk_test_abc', secret);
@@ -199,6 +200,7 @@ test('Stripe webhooks are accepted only with a valid signature and map to order 
   );
 });
 
+// Rule: FEE-04 (docs/rules-register.md)
 test('a paid event must match the order total before the order is confirmed', async () => {
   const paid: PaymentEvent = {
     id: 'evt_1',
@@ -247,6 +249,7 @@ test('a paid event must match the order total before the order is confirmed', as
   ]);
 });
 
+// Rules: FEE-05, FEE-06, PAY-02 (docs/rules-register.md)
 test('settlement refunds and releases what the database has decided, and nothing else', async () => {
   const moved: string[] = [];
   const payments = {
@@ -370,6 +373,7 @@ test('webhook endpoint bypasses the preview password but not signature checks', 
   }
 });
 
+// Rules: ADM-01, ADM-02 (docs/rules-register.md)
 test('support routes are invisible to non-administrators and audited for administrators', async () => {
   const tables = {
     orders: [

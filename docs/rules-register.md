@@ -33,7 +33,9 @@ database migrations, the server, the shared validation and the tests.
 - "Enforced in" names where the rule is applied and the test file that covers
   it today. Migrations are in `supabase/migrations/` and are named here by the
   words after the date. The newest migration that redefines a rule wins.
-- The tests do not name these IDs yet. Plan task 8 adds them.
+- Each test names the rules it proves, in a comment above it or in its
+  title. `tests/rules-register.test.ts` fails if a rule in this list is named
+  by no test, or a test names a rule that is not in this list.
 - No rule was found that only the browser decides. The browser repeats the fee
   sum to show prices early (`src/main.ts`, `src/orders.ts`); the server's
   figure is the one charged. The browser code was searched for money sums, not
@@ -56,7 +58,7 @@ database migrations, the server, the shared validation and the tests.
 | LIST-06 | A listing has at most six photos, each up to 8 MB. The server checks each file is a real image and removes its hidden details. | inherited | `listing_photos`, `server/images.ts`; `tests/photos.test.ts` | on server |
 | LIST-07 | A listing that is reserved or sold in an order cannot be edited, put back on sale or archived by its seller. | inherited | `orders_escrow`; `tests/orders.test.ts` | on server |
 | LIST-08 | Every listing has a parcel size: one club, one long club, or several clubs or a bag. If the seller does not choose, it follows the category. | inherited | `shared/parcels.ts`, `parcels_and_sending_address`; `tests/parcels.test.ts` | on server |
-| LIST-09 | Before their first listing, a seller confirms they sell as a private individual, not as a business. | inherited | `server/compliance.ts`, `legal_compliance`; `tests/legal-compliance.test.ts` | on server |
+| LIST-09 | Before their first listing, a seller confirms they sell as a private individual, not as a business. | inherited | `server/compliance.ts`, `legal_compliance`; `tests/account-rules.test.ts`, `tests/legal-compliance.test.ts` | on server |
 | LIST-10 | A member who has confirmed their email can report a listing that is on sale, once, with a reason: counterfeit, stolen, prohibited, misleading, scam or other. They cannot report their own. | inherited (Q4) | `legal_compliance`; `tests/legal-compliance.test.ts` | on server |
 
 ### Fees and totals (FEE)
@@ -88,7 +90,7 @@ database migrations, the server, the shared validation and the tests.
 |---|---|---|---|---|
 | ORD-01 | Only a member who has confirmed their email can buy. Nobody can buy their own listing. A buyer and seller where either has blocked the other cannot trade, and a purchase is refused if either is suspended or deleted. | inherited | `minimum_fee_and_payout_rule`, `accounts_and_emails`; `tests/orders.test.ts`, `tests/accounts.test.ts` | on server |
 | ORD-02 | A listing has one live order at a time. Reserving holds the item for 35 minutes while the buyer pays; if they do not, it goes back on sale. | inherited | `orders_escrow`; `tests/orders.test.ts` | on server |
-| ORD-03 | A buyer can start at most 10 checkouts an hour. | inherited | `minimum_fee_and_payout_rule`; no test found (plan task 8) | on server |
+| ORD-03 | A buyer can start at most 10 checkouts an hour. | inherited | `minimum_fee_and_payout_rule`; `tests/orders.test.ts` | on server |
 | ORD-04 | A buyer can cancel an order themselves only before paying. | inherited | `minimum_fee_and_payout_rule`; `tests/orders.test.ts` | on server |
 | ORD-05 | The seller must post within 5 days of payment. If not, the buyer is refunded automatically and the item goes back on sale. | owner, 17 November 2026 (Decisions: Hold rules) | `order_returns` (`order_sweep`); `tests/orders.test.ts` | on server |
 | ORD-06 | To mark an order posted, the seller must enter the carrier and the tracking number. | owner, 17 November 2026 (Decisions: Tracked delivery) | `minimum_fee_and_payout_rule`; `tests/orders.test.ts` | on server |
@@ -98,7 +100,7 @@ database migrations, the server, the shared validation and the tests.
 | ORD-10 | When asked to send the item back, the buyer has 5 days to post it with a carrier and tracking number, or the seller is paid. The buyer is refunded when the seller confirms it is back, or automatically 10 days after it was posted back. | inherited (Q5) | `order_returns`, `partial_refunds_and_return_labels`; `tests/returns.test.ts` | on server |
 | ORD-11 | After asking for the item back, the seller may upload a prepaid return label (PDF, PNG or JPEG, up to 2 MB). Without one, the buyer pays the return postage. | inherited (Q5) | `partial_refunds_and_return_labels`; `tests/returns.test.ts` | on server |
 | ORD-12 | While a problem is open, the buyer and the seller can each add up to four photos. Only the two of them and support can see them. | inherited | `issue_photos_and_unread`; `tests/issue-photos-unread.test.ts` | on server |
-| ORD-13 | Delivery addresses are in the UK only. | inherited (Q8) | `server/payments.ts` (the payment page accepts UK addresses only), `orders_escrow`; no test found (plan task 8) | on server |
+| ORD-13 | Delivery addresses are in the UK only. | inherited (Q8) | `server/payments.ts` (the payment page accepts UK addresses only), `orders_escrow`; `tests/orders.test.ts` (the database refuses any other country; the payment page setting itself is not tested) | on server |
 | ORD-14 | The seller can see the delivery address only from payment until the order completes. | inherited (Q9) | `orders_escrow`; `tests/orders.test.ts` | on server |
 | ORD-15 | After an order completes, the buyer and the seller can each leave one review: a rating from 1 to 5 and a comment of up to 500 characters. | inherited | `support_and_clawback`; `tests/orders.test.ts` | on server |
 | ORD-16 | A seller's sending address must have a UK postcode, and only that seller can read or change it. | inherited | `shared/parcels.ts`, `parcels_and_sending_address`; `tests/parcels.test.ts` | on server |
@@ -111,7 +113,7 @@ database migrations, the server, the shared validation and the tests.
 | ACC-02 | Limits against abuse: 10 new conversations an hour, 20 messages a minute, 5 conversation reports an hour, per member. | inherited | `favourites_messaging`; `tests/social-database.test.ts` | on server |
 | ACC-03 | A member can block another. The two can then no longer message each other. Only the two of them can see the block, and only the one who made it can remove it. | inherited | `favourites_messaging`; `tests/social-database.test.ts` | on server |
 | ACC-04 | A suspended or deleted member cannot list, message, save or report. Their orders already under way carry on. | inherited (Q7) | `accounts_and_emails`; `tests/accounts.test.ts` | on server |
-| ACC-05 | A member cannot delete their account while they have an order in progress or money still moving. | inherited | `server/account.ts`; `tests/accounts.test.ts` | on server |
+| ACC-05 | A member cannot delete their account while they have an order in progress or money still moving. | inherited | `server/account.ts`; `tests/account-rules.test.ts` | on server |
 | ACC-06 | A seller who reaches 25 sales or £1,500 in a calendar year must give their tax details before they can take another order: legal name, date of birth (18 or over), address, and a National Insurance number or tax reference. | inherited | `legal_compliance`; `tests/legal-compliance.test.ts` | on server |
 | ACC-07 | A seller's tax details can be read only by that seller and the server. | inherited | `legal_compliance`; `tests/legal-compliance.test.ts` | on server |
 | ACC-08 | Delivery addresses are deleted 30 days after an order finishes. Conversations are deleted 2 years after their last message, unless a report about them or an order between the same people is still open. Orders are never deleted. | inherited | `server/retention.ts`, `legal_compliance`; `tests/retention.test.ts` | on server |
