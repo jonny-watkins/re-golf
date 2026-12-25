@@ -38,6 +38,7 @@ Copy `.env.example` to `.env` and fill it in. Without it the app runs with examp
 | `npm run build` then `npm run test:smoke` | The production build starts and serves the site |
 | `npm run test:orders:live` | The whole order flow against the preview and Stripe's sandbox |
 | `npm run test:orders:browser` | A real purchase in a headless browser, including Stripe's payment page |
+| `npm run test:a11y:browser` | With the built site running: automated accessibility rules on every screen, the whole site used from the keyboard only, and the download size and waiting time on a slow mobile connection. Add the test site's address to check it there. Uses one test account, which it removes |
 | `npm run test:csp:browser` | With the built site running (`npm run build`, then `npm start`): the content security policy refuses nothing the pages need. Add the test site's address to check it there. Changes no data |
 | `npm run test:declined:browser` | A declined card in a headless browser: Stripe refuses it, nothing is charged, the item stays reserved, and a second card completes the order |
 | `npm run test:returns:browser` | Settling a reported problem with a tracked return, a photo of the problem and unread messages, clicked through in a browser |
