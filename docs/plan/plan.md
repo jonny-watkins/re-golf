@@ -13,18 +13,20 @@ This is the **only current plan** for the golf club marketplace.
   on), `cancelled` (say why).
 - Decisions below are settled. Change them only with the owner's agreement, and
   record the change here.
-- Until task 5 is done, the detailed launch work list is still
-  `LAUNCH_CHECKLIST.md` (with `GO_LIVE.md` for launch day and
-  `LEGAL_REVIEW.md` for the legal points). This plan was added on
-  25 December 2026 and its Decisions were carried over from that list.
+- `GO_LIVE.md` is the step-by-step list for launch day, including the
+  accounts and legal steps only the owner can do. `LEGAL_REVIEW.md` holds the
+  legal points. Work before launch day is in this plan.
+- This plan replaced `LAUNCH_CHECKLIST.md` (the launch checklist of 17 November 2026) on 25 December 2026. Its
+  decisions and open items were carried over here and the file was deleted; it
+  is still in Git history, with the record of what was checked and when.
 
 ## Next task
 
-Task 5.
+Task 8.
 
 ## Goals
 
-Drafted from `LAUNCH_CHECKLIST.md`. The owner has not yet confirmed this
+Drafted from the launch checklist of 17 November 2026. The owner has not yet confirmed this
 wording.
 
 - A live UK site where a buyer pays through Relofted, the money is held, and
@@ -44,11 +46,11 @@ it and say when.
 | Decision | What was decided | Decided by, date | From |
 |---|---|---|---|
 | Rule owner | The owner alone decides business rules (fees, what may be listed, disputes, refunds). | Owner | Starter kit set-up |
-| Payment provider | Stripe Connect. The buyer pays Relofted; the money is held; the server then sends the seller's share to the seller. A card dispute falls on Relofted. | Owner, 17 November 2026 | `LAUNCH_CHECKLIST.md` section 1; Q2 |
-| Buyer fee | £0.70 plus 5% of the item price, paid by the buyer. | Owner, 17 November 2026 | `LAUNCH_CHECKLIST.md` section 1; Q3 |
-| Hold rules | The seller must post within 5 days or the buyer is refunded. If the buyer never confirms, the item counts as delivered 10 days after posting. Payment is released to the seller 48 hours after delivery unless the buyer reports a problem; the buyer can release it early. | Owner, 17 November 2026 | `LAUNCH_CHECKLIST.md` section 1; Q2 |
-| Tracked delivery | Postage is always tracked. | Owner, 17 November 2026 | `LAUNCH_CHECKLIST.md` section 1; Q6 |
-| Who pays postage | The buyer always pays postage, at cost price. Labels are to be bought in the app through Sendcloud. Until that is built, the app charges a fixed £5.95 and the seller arranges the postage. | Owner, 26 November 2026 | `LAUNCH_CHECKLIST.md` section 4; Q6 |
+| Payment provider | Stripe Connect. The buyer pays Relofted; the money is held; the server then sends the seller's share to the seller. A card dispute falls on Relofted. | Owner, 17 November 2026 | the launch checklist of 17 November 2026, section 1; Q2 |
+| Buyer fee | £0.70 plus 5% of the item price, paid by the buyer. | Owner, 17 November 2026 | the launch checklist of 17 November 2026, section 1; Q3 |
+| Hold rules | The seller must post within 5 days or the buyer is refunded. If the buyer never confirms, the item counts as delivered 10 days after posting. Payment is released to the seller 48 hours after delivery unless the buyer reports a problem; the buyer can release it early. | Owner, 17 November 2026 | the launch checklist of 17 November 2026, section 1; Q2 |
+| Tracked delivery | Postage is always tracked. | Owner, 17 November 2026 | the launch checklist of 17 November 2026, section 1; Q6 |
+| Who pays postage | The buyer always pays postage, at cost price. Labels are to be bought in the app through Sendcloud. Until that is built, the app charges a fixed £5.95 and the seller arranges the postage. | Owner, 26 November 2026 | the launch checklist of 17 November 2026, section 4; Q6 |
 
 ## Tasks
 
@@ -58,10 +60,35 @@ it and say when.
 | 2 | Fill in `scripts/hooks/guard.config.mjs`: the protected branch, and what names production on the chosen host. | Q1 | done | With the kit's set-up, 25 December 2026. The live site's names are added by task 7. |
 | 3 | List the business rules the code already enforces in `docs/rules-register.md`, each marked `inherited`. | 1 | done | 49 rules listed, 25 December 2026. None was found that only the browser decides. |
 | 4 | Add a pull request check on GitHub that runs the tests. | 1 | done | Already there before the kit: `.github/workflows/ci.yml` |
-| 5 | Bring the open items of `LAUNCH_CHECKLIST.md` into this plan, so there is one plan. Update `README.md` and the `launch-review` skill to point here, and delete `docs/archive/`. | 3 | todo | |
+| 5 | Bring the open items of `LAUNCH_CHECKLIST.md` into this plan, so there is one plan. Update `README.md` and the `launch-review` skill to point here, and delete `docs/archive/`. | 3 | done | 25 December 2026. Open items became tasks 9 to 19, owner's actions O1 to O6, questions Q10 and Q11, and Follow-ups. `LAUNCH_CHECKLIST.md` was deleted with `docs/archive/`. |
 | 6 | The owner looks over the `payments` branch and it is merged into `main`, so that new branches can start from `main` as `AGENTS.md` asks. Until then, branch from `payments`. | – | todo | |
 | 7 | When the live Render service and Supabase project exist, add their names to `scripts/hooks/guard.config.mjs`. | `GO_LIVE.md` steps 1 and 3 | todo | |
 | 8 | Name each rule's ID from `docs/rules-register.md` in the test that proves it, and add tests for the two rules that have none: ORD-03 (the limit of 10 checkouts an hour) and ORD-13 (UK delivery addresses only). | 3 | todo | |
+| 9 | In-app postage, part 1: show the buyer live postage prices from Sendcloud at checkout, by parcel size, and charge postage at cost price (Decisions: Who pays postage). The test site must never buy a real label. | O1, O2 | todo | |
+| 10 | In-app postage, part 2: buy the label when the buyer pays and give it to the seller to print; cancel the label if the order is cancelled. Entering a tracking number by hand stays as the fallback. | 9 | todo | |
+| 11 | In-app postage, part 3: tracking updates from Sendcloud mark an order posted and delivered. | 10 | todo | |
+| 12 | In-app postage, stage 2: return labels bought in the app, and extra cover based on the item price. | 11 | todo | |
+| 13 | Delete the photos of a reported problem a set time after the order is settled. | Q11 | todo | |
+| 14 | Check in a browser on the test site what a buyer sees when their card is declined. | – | todo | |
+| 15 | Send one of each email to a real inbox (`npx tsx scripts/send-sample-emails.ts <address>`) and check the wording, the links and whether any lands in spam. None has been read in a real inbox yet. | – | todo | |
+| 16 | Bring the development database under the migration tool: run `npm run db:baseline` once and confirm `npm run db:status`. The commands have not yet been run against a real database. | O5 | todo | |
+| 17 | Tighten the site's content security policy (the browser rule for what the page may load) before the live site opens. | – | todo | |
+| 18 | Error monitoring: a service that records server errors and alerts the owner. Needs an account from the owner when the task starts. | – | todo | |
+| 19 | Accessibility check (keyboard only, screen reader, colour contrast) and a slow-connection check, with fixes. | – | todo | |
+
+## For the owner to do
+
+Actions only the owner can take, outside launch day (those are in
+`GO_LIVE.md`). Carried over from the launch checklist of 17 November 2026. Statuses as for tasks.
+
+| No. | Action | Needed for | Status |
+|---|---|---|---|
+| O1 | Open a Sendcloud account as Relofted Ltd. Ask Sendcloud: whether its marketplace integration covers private sellers, and on which plan; which services take a 125cm parcel; and the cost of extra cover up to £500. | Task 9 | todo |
+| O2 | In Sendcloud, add a payment method and turn on carriers. Put the two API keys in the local `.env` file as `SENDCLOUD_PUBLIC_KEY` and `SENDCLOUD_SECRET_KEY` (never in chat or in Git). | Task 9 | todo |
+| O3 | Once the business account is linked to Stripe, click through Stripe's payout set-up form once as a seller on the test site (Orders, then Set up payouts), using the test values in Stripe's own documentation, and rename the sandbox from "Re-Golf sandbox" to Relofted. Stripe shows a CAPTCHA to scripts, so this step cannot be automated. | Launch (`GO_LIVE.md` step 2) | todo |
+| O4 | Reword the sign-up and password-reset emails for Relofted (Supabase, Authentication, Emails, Templates). They still use Supabase's default wording. | Launch | todo |
+| O5 | Add `SUPABASE_DB_URL` to the local `.env` file: the Session pooler connection string from Supabase's Connect screen, with the database password. It is a secret. | Task 16 | todo |
+| O6 | Add three points to the legal adviser's review (`GO_LIVE.md`, "Before you start"): the wording of the price shown including the buyer protection fee; that a deleted member's messages stay visible to the other person as from a "Deleted member"; and a schedule of how long each kind of record is kept. | Launch | todo |
 
 ## Questions for the business
 
@@ -74,7 +101,7 @@ cannot go live without an answer) or `Later`. Status is `Open`, `Answered`
 Follow-up).
 
 These first questions are the starter kit's suggestions. Where the owner had
-already decided, the answer was carried over from `LAUNCH_CHECKLIST.md` on
+already decided, the answer was carried over from the launch checklist of 17 November 2026 on
 25 December 2026. Where the app already does something that the owner has not
 confirmed, the question stays `Open` and "Why we ask" says what the app does
 today.
@@ -88,10 +115,21 @@ today.
 | Q5 | Later | When a buyer says the clubs are not as described, who decides, and what are the possible outcomes (refund, return, part refund)? | Disputes need a rule before the first sale, even if handled by hand at first. Today the seller can refund at once, offer a part refund, or ask for the item back; the buyer pays return postage unless the seller sends a prepaid label; either side can ask support to decide. `LEGAL_REVIEW.md` 4.4 asks whether that is fair for items not as described. | Open | | | |
 | Q6 | Later | Who arranges and pays for postage: the seller, the buyer, or the marketplace with a set price? | Affects the total the buyer sees and what the seller is told to do. | Done | The buyer always pays postage, at cost price. | Owner, 26 November 2026 | Decisions: Tracked delivery, Who pays postage |
 | Q7 | Later | What can an admin do that buyers and sellers cannot (remove a listing, suspend a user, refund an order)? | Each permission is a rule the server enforces and the tests check per kind of user. Today a support administrator can decide a disputed order (pay the seller or refund the buyer), take a listing off sale, suspend or restore a member, and pause all new purchases; each action needs a reason and is recorded. | Open | | | |
-| Q8 | Later | Which countries can people buy and sell in at launch? | Affects currency, postage and tax. The app is built for the UK only, in pounds, with private sellers and one item per order; `LAUNCH_CHECKLIST.md` section 1 still lists this for the owner to confirm. | Open | | | |
-| Q9 | Later | These were chosen by default during the build. Do you agree with each? (a) The buyer fee is never less than £3. (b) An item can be bought only once its seller has set up payouts. (c) A full refund includes the buyer fee. (d) The seller can see the delivery address only from payment until the order completes. | They are rules the server enforces today, but `LAUNCH_CHECKLIST.md` section 1 records them as defaults, not as the owner's decisions. | Open | | | |
+| Q8 | Later | Which countries can people buy and sell in at launch? | Affects currency, postage and tax. The app is built for the UK only, in pounds, with private sellers and one item per order; the launch checklist of 17 November 2026 left this for the owner to confirm. | Open | | | |
+| Q9 | Later | These were chosen by default during the build. Do you agree with each? (a) The buyer fee is never less than £3. (b) An item can be bought only once its seller has set up payouts. (c) A full refund includes the buyer fee. (d) The seller can see the delivery address only from payment until the order completes. | They are rules the server enforces today, but the launch checklist of 17 November 2026 recorded them as defaults, not as the owner's decisions. | Open | | | |
+| Q10 | Later | Who checks the Support screen for reports and orders needing a decision, and how often? | the launch checklist of 17 November 2026 asked for a named support owner and a routine for reviewing reports. `GO_LIVE.md` step 7 says daily for the first two weeks. | Open | | | |
+| Q11 | Later | How long after an order is settled should the photos of a reported problem be kept before they are deleted? | Task 13 needs the period, and the privacy notice should state it. Delivery addresses are deleted after 30 days. | Open | | | |
 
 ## Follow-ups (not in this plan)
 
 Ideas and requests that are not planned yet. Move one into Tasks when the
 owner agrees to it.
+
+Carried over from the launch checklist of 17 November 2026:
+
+- Confirm delivery, and the arrival of a return, from the carrier's tracking instead of waiting for the buyer or seller. Likely to follow tasks 11 and 12.
+- The limit on requests per visitor is kept in the server's memory. That is fine for one server; revisit before running more than one.
+- Signed-in members can still send a change to a listing's status straight to the database. A database rule refuses the ones that are not allowed (LIST-07); routing every status change through a function would be tidier.
+- Every signed-in request asks Supabase to check the sign-in over the network. Acceptable now; check it locally if the site feels slow.
+- A buyer or seller who queries the database directly can read Stripe's reference numbers on their own orders. They are not secrets, but could be hidden.
+- Check that a reserved or sold item's main photo still shows to its buyer and seller on the Orders screen; the old checklist raised it and later said orders show the photo.

@@ -94,7 +94,7 @@ for someone who is not a developer.
 | Payments (Stripe Connect) | `server/payments.ts`, `server/orders.ts` |
 | Tests | `tests/*.test.ts` (run on your computer); `scripts/test-*.ts` (run against the test site) |
 | Hosting and environment settings | `render.yaml`, `render-cleanup.yaml` (Render); `.env.example` lists every setting; `server/config.ts` reads them |
-| Launch work list, launch-day steps, legal review | `LAUNCH_CHECKLIST.md`, `GO_LIVE.md`, `LEGAL_REVIEW.md` |
+| Launch-day steps, legal review | `GO_LIVE.md`, `LEGAL_REVIEW.md` |
 | Hook scripts and their settings | `scripts/hooks/`, `.githooks/`, `.claude/settings.json` |
 | CI workflows | `.github/workflows/` |
 | Plan | `docs/plan/plan.md` |
