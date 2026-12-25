@@ -19,7 +19,7 @@ Nothing here has been done yet. The current preview, database and Stripe sandbox
 - [ ] [J] Connect → Session pooler: copy the connection string and put the database password in it. Give it to the developer privately (it is a secret).
 - [ ] [D] `SUPABASE_DB_URL=<that string> npm run db:push -- --production` builds the whole database from the migration files and records each one as applied. `npm run db:status -- --production` should then show every migration on both sides. (Fallback without the tool: paste `supabase/production-setup.sql` into the SQL Editor once.)
 - [ ] [J] Authentication → URL Configuration: set Site URL to `https://<your domain>` and add `https://<your domain>/**` to the redirect list.
-- [ ] [J] Authentication → Emails: set up custom SMTP with the email provider (step 4) and update the email templates to say Relofted.
+- [ ] [J] Authentication → Emails: set up custom SMTP with the email provider (step 4) and update the email templates to say Relofted (wording in `docs/launch/sign-up-email-wording.md`).
 - [ ] [J] Project Settings → API keys: copy the project URL, the `sb_publishable_…` key and a new `sb_secret_…` key for the server.
 
 ## 2. Stripe live mode
@@ -64,7 +64,7 @@ Nothing here has been done yet. The current preview, database and Stripe sandbox
 ## 4a. Legal and regulatory
 
 - [ ] [J] Points in `LEGAL_REVIEW.md` section 1 settled with the adviser and Stripe, in particular whether holding buyers' money needs FCA authorisation.
-- [ ] [J] Online Safety Act illegal content risk assessment and children's access assessment written and kept.
+- [ ] [J] Online Safety Act illegal content risk assessment and children's access assessment written and kept. Drafts to correct and sign are in `docs/launch/`.
 - [ ] [J] ICO data protection fee paid; registration number in the privacy notice.
 - [ ] [J] Registered with HMRC as a reporting platform operator. Each January: `npm run platform:report -- <year> --eur-per-gbp=<rate>`, submit to HMRC, then rerun with `--send-copies`.
 
