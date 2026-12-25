@@ -120,6 +120,8 @@ try {
   step('closing returns to the marketplace address; opening from the list gives the listing address');
   await dialog.locator('[data-close-dialog]').first().click();
   await dialog.waitFor({ state: 'hidden' });
+  // Closing goes back in the browser's history, which changes the address a moment after the window closes.
+  await page.waitForURL(url => url.pathname === '/');
   assert.equal(path(), '/');
   assert.match(await page.title(), /^Relofted — /);
   await page.locator('#search-input').fill(name);
