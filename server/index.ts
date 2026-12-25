@@ -67,7 +67,7 @@ if (sendEmails) {
   ).unref();
 }
 
-// Old delivery addresses, sent emails and payment event IDs are removed a few times a day.
+// Old delivery addresses, sent emails, payment event IDs and photos of settled problems are removed a few times a day.
 const cleanUp = app.jobs.cleanUp;
 if (cleanUp) {
   const run = () =>

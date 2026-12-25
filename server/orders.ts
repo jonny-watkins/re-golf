@@ -54,7 +54,7 @@ function check<T>(result: { data: T; error: { code?: string; message?: string } 
   throw new HttpError(503, 'Orders could not be loaded or updated. Please try again.');
 }
 
-const issuePhotoPath = (order: string, photo: string) => `issues/${order}/${photo}.webp`;
+export const issuePhotoPath = (order: string, photo: string) => `issues/${order}/${photo}.webp`;
 /** Sends a stored problem photo. The caller has already checked who is asking. */
 export async function sendIssuePhoto(admin: SupabaseClient, order: string, photo: string, res: Response) {
   const file = await admin.storage.from('listing-photos').download(issuePhotoPath(order, photo));
