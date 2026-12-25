@@ -1069,6 +1069,12 @@ async function initialise() {
       // Returning from the payment or payout-setup page.
       if (session && orders.handleReturn(new URLSearchParams(window.location.search)))
         history.replaceState(null, '', '/');
+      // A "New message" email links straight to its conversation.
+      const conversation = new URLSearchParams(window.location.search).get('conversation');
+      if (conversation) {
+        history.replaceState(null, '', '/');
+        inbox.openLink(conversation);
+      }
       message(
         'connection-status',
         `Development preview: accounts and listings are connected. ${photosEnabled ? 'Photos are enabled.' : 'Photo uploads are awaiting setup.'} ${orders.enabled ? 'Payments are in test mode.' : 'Buying is not available yet.'} Professional verification is not available.`,

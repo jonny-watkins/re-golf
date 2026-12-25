@@ -117,6 +117,7 @@ database migrations, the server, the shared validation and the tests.
 | ACC-06 | A seller who reaches 25 sales or £1,500 in a calendar year must give their tax details before they can take another order: legal name, date of birth (18 or over), address, and a National Insurance number or tax reference. | inherited | `legal_compliance`; `tests/legal-compliance.test.ts` | on server |
 | ACC-07 | A seller's tax details can be read only by that seller and the server. | inherited | `legal_compliance`; `tests/legal-compliance.test.ts` | on server |
 | ACC-08 | Delivery addresses are deleted 30 days after an order finishes. Conversations are deleted 2 years after their last message, unless a report about them or an order between the same people is still open. Orders are never deleted. | inherited | `server/retention.ts`, `legal_compliance`; `tests/retention.test.ts` | on server |
+| ACC-09 | In a conversation, each of the two members is shown the other's display name and whether the club is still on sale, sold or withdrawn. Nothing else about the other member is shown: no email address, real name or address. | new, 25 December 2026 (plan task 26; the privacy notice already said members see each other's display name) | `server/conversation-details.ts`, `server/social.ts`; `tests/conversation-details.test.ts` | on server |
 
 ### Admin powers (ADM)
 

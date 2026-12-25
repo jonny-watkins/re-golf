@@ -518,7 +518,7 @@ export function createApp(
       recent: data.filter(row => row.comment).slice(0, 5),
     });
   });
-  socialRoutes(app, authenticated, columns);
+  socialRoutes(app, authenticated, columns, storageAdmin);
   complianceRoutes(app, authenticated);
   shippingRoutes(app, authenticated);
   if (payments && storageAdmin) orderRoutes(app, authenticated, storageAdmin, payments, config.origin);

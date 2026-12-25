@@ -1,4 +1,13 @@
-type Thread = { id: string; listing_id: string; buyer_id: string; seller_id: string; listing_title: string };
+type Thread = {
+  id: string;
+  listing_id: string;
+  buyer_id: string;
+  seller_id: string;
+  listing_title: string;
+  /** The other member's display name, and whether the club is still on sale: added by the server. */
+  other_name?: string;
+  listing_state?: 'on sale' | 'sold' | 'withdrawn';
+};
 type Message = { id: number; sender_id: string; body: string; created_at: string };
 type History = { conversation: Thread; messages: Message[]; hasMore: boolean; blocked: boolean; blockedByMe: boolean };
 type Api = <T>(path: string, options?: RequestInit) => Promise<T>;
@@ -12,6 +21,8 @@ export function setupMessages(api: Api, userId: () => string | undefined, signIn
     generation = 0,
     busy = false;
   let pending: { body: string; client_id: string } | null = null;
+  // A conversation asked for by a link in an email, kept until the visitor has signed in.
+  let wanted = '';
   // Conversations with a message this person has not seen, shown as a count on the Messages button.
   let unread = new Set<string>();
   function showUnread() {
@@ -35,6 +46,7 @@ export function setupMessages(api: Api, userId: () => string | undefined, signIn
       if (userId() !== who) return;
       unread = new Set(result.ids);
       showUnread();
+      if (wanted) openLink(wanted);
     } catch {
       /* The count is a convenience; the next check will try again. */
     }
@@ -65,14 +77,23 @@ export function setupMessages(api: Api, userId: () => string | undefined, signIn
     status('');
   }
   function render() {
-    el('thread-title').textContent = active?.listing_title || 'Conversation';
+    const other = active?.other_name || 'Other golfer';
+    el('thread-title').textContent = active
+      ? `${active.listing_title}${active.other_name ? ' · ' + active.other_name : ''}`
+      : 'Conversation';
+    el('thread-listing-state').textContent =
+      active?.listing_state === 'sold'
+        ? 'This club has sold.'
+        : active?.listing_state === 'withdrawn'
+          ? 'This club is no longer for sale.'
+          : '';
     const list = el('message-history');
     list.replaceChildren();
     for (const item of rows) {
       const row = document.createElement('li');
       row.className = item.sender_id === userId() ? 'message-own' : '';
       const label = document.createElement('small');
-      label.textContent = `${item.sender_id === userId() ? 'You' : 'Other golfer'} · ${new Date(item.created_at).toLocaleString()}`;
+      label.textContent = `${item.sender_id === userId() ? 'You' : other} · ${new Date(item.created_at).toLocaleString()}`;
       const body = document.createElement('p');
       body.textContent = item.body;
       row.append(label, body);
@@ -101,13 +122,16 @@ export function setupMessages(api: Api, userId: () => string | undefined, signIn
     const result = await api<History>(`/api/conversations/${thread.id}/messages${before}`);
     if (request !== generation || !userId() || !dialog.open) return;
     history = result;
+    active = { ...thread, ...result.conversation };
     rows = older ? [...result.messages, ...rows] : result.messages;
     render();
     status('');
     // The server has recorded these as read.
     if (unread.delete(thread.id)) {
       showUnread();
-      el('conversation-list').querySelector(`[data-thread="${thread.id}"]`)?.classList.remove('unread');
+      const row = el('conversation-list').querySelector(`[data-thread="${thread.id}"]`);
+      row?.classList.remove('unread');
+      row?.querySelector('.unread-marker')?.remove();
     }
   }
   async function loadInbox() {
@@ -124,7 +148,13 @@ export function setupMessages(api: Api, userId: () => string | undefined, signIn
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'button button-light';
-      button.textContent = `${thread.listing_title} · ${thread.buyer_id === userId() ? 'Buying' : 'Selling'}`;
+      const buying = thread.buyer_id === userId();
+      const role = thread.other_name
+        ? `${buying ? 'Buying from' : 'Selling to'} ${thread.other_name}`
+        : buying
+          ? 'Buying'
+          : 'Selling';
+      button.textContent = `${thread.listing_title} · ${role}`;
       button.dataset.thread = thread.id;
       if (unread.has(thread.id)) {
         button.classList.add('unread');
@@ -234,9 +264,26 @@ export function setupMessages(api: Api, userId: () => string | undefined, signIn
       button.disabled = false;
     }
   });
+  /** Opens the conversation named by a link in an email. Asks the visitor to sign in first if need be. */
+  function openLink(id: string) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+    if (!userId()) {
+      wanted = id;
+      signIn();
+      return;
+    }
+    wanted = '';
+    clear();
+    page = 1;
+    dialog.showModal();
+    void loadInbox()
+      .then(() => loadThread({ id, listing_id: '', buyer_id: '', seller_id: '', listing_title: 'Conversation' }))
+      .catch(fail);
+  }
   dialog.addEventListener('close', clear);
   return {
     refreshUnread,
+    openLink,
     clear: () => {
       dialog.close();
       clear();
