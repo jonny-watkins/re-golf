@@ -148,6 +148,7 @@ try {
   const [seller, buyer, outsider] = users;
   const listed = await api(seller, '/api/listings', {
     private_seller: true,
+    genuine_undamaged: true,
     name: 'Return test putter ' + randomUUID().slice(0, 6),
     brand: 'Automated',
     category: 'Putters',
@@ -179,6 +180,7 @@ try {
   // A second sale with a problem, settled with a partial refund.
   const listed2 = await api(seller, '/api/listings', {
     private_seller: true,
+    genuine_undamaged: true,
     name: 'Partial test driver ' + randomUUID().slice(0, 6),
     brand: 'Automated',
     category: 'Drivers',

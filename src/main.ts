@@ -568,6 +568,9 @@ function openSell(item?: Card) {
   // New listings carry the private-seller declaration (terms section 4); edits do not need it again.
   el('private-seller-line').hidden = Boolean(item);
   el<HTMLInputElement>('private-seller').required = !item;
+  // Every new listing carries the seller's confirmation that the item is genuine and not damaged.
+  el('genuine-line').hidden = Boolean(item);
+  el<HTMLInputElement>('genuine-undamaged').required = !item;
   if (item)
     for (const [name, value] of Object.entries({
       name: item.name,
@@ -875,7 +878,13 @@ sellForm.addEventListener('submit', async event => {
     const result = await api<{ listing: Listing }>(editingId ? `/api/listings/${editingId}` : '/api/listings', {
       method: editingId ? 'PUT' : 'POST',
       body: JSON.stringify(
-        editingId ? input : { ...input, private_seller: el<HTMLInputElement>('private-seller').checked },
+        editingId
+          ? input
+          : {
+              ...input,
+              private_seller: el<HTMLInputElement>('private-seller').checked,
+              genuine_undamaged: el<HTMLInputElement>('genuine-undamaged').checked,
+            },
       ),
     });
     editingId = result.listing.id; // Retain the ID on partial upload failure; retry updates instead of duplicating the listing.

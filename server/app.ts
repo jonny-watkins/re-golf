@@ -19,7 +19,7 @@ import { accountRoutes } from './account.js';
 import { shippingRoutes } from './shipping.js';
 import { resendSender, sendPendingEmails, type EmailSender } from './email.js';
 import { runRetention } from './retention.js';
-import { complianceRoutes, requirePrivateSeller, withoutDeclaration } from './compliance.js';
+import { complianceRoutes, requireGenuine, requirePrivateSeller, withoutDeclaration } from './compliance.js';
 import { timingSafeEqual, createHash } from 'node:crypto';
 
 export type ClientFactory = (token?: string) => SupabaseClient;
@@ -190,6 +190,19 @@ export function createApp(
     }
     return parcelCheck.ready;
   }
+  // The time a seller confirmed an item is genuine arrives with migration 20261225110000. Until then
+  // the confirmation is still required, but there is nowhere to keep its time.
+  let genuineCheck: { until: number; ready: Promise<boolean> } | undefined;
+  async function genuineReady() {
+    if (!configured) return false;
+    if (!genuineCheck || genuineCheck.until < Date.now()) {
+      genuineCheck = {
+        until: Date.now() + 10_000,
+        ready: (async () => !(await client().from('listings').select('genuine_confirmed_at').limit(0)).error)(),
+      };
+    }
+    return genuineCheck.ready;
+  }
   const basicColumns =
     'id,seller_id,name,brand,category,condition,price_pence,location,description,status,created_at,updated_at';
   async function columns() {
@@ -349,10 +362,15 @@ export function createApp(
   app.post('/api/listings', async (req, res) => {
     const { db, user } = await authenticated(req);
     const input = await compatibleInput(withoutDeclaration(req.body));
+    const genuineAt = requireGenuine(req.body);
     await requirePrivateSeller(db, user, req.body);
     const { data, error } = await db
       .from('listings')
-      .insert({ ...input, seller_id: user.id })
+      .insert({
+        ...input,
+        seller_id: user.id,
+        ...((await genuineReady()) ? { genuine_confirmed_at: genuineAt } : {}),
+      })
       .select(await columns())
       .single();
     if (error) throw listingSaveError(error, 'Your listing could not be saved. Please try again.');

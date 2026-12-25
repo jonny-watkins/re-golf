@@ -138,6 +138,7 @@ try {
     headers: { ...cookie, Authorization: 'Bearer ' + seller.token, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       private_seller: true,
+      genuine_undamaged: true,
       name: title,
       brand: 'Automated',
       category: 'Putters',

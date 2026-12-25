@@ -183,6 +183,7 @@ try {
   const title = 'Test driver ' + randomUUID().slice(0, 6);
   const listed = await api(seller, '/api/listings', {
     private_seller: true,
+    genuine_undamaged: true,
     name: title,
     brand: 'Automated',
     category: 'Drivers',

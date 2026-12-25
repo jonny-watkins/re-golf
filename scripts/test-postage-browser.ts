@@ -75,6 +75,7 @@ try {
   await page.locator('#club-price').fill('25');
   await page.locator('#club-location').fill('Leeds');
   await page.locator('#private-seller').check();
+  await page.locator('#genuine-undamaged').check();
   await page.locator('#sell-form [type=submit]').click();
   await page.locator('#sell-dialog').waitFor({ state: 'hidden', timeout: 30_000 });
   const saved = await admin.from('listings').select('parcel_size').eq('seller_id', userId).single();
