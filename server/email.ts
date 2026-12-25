@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { messageSender } from './conversation-details.js';
 
 export type EmailSender = (message: { to: string; subject: string; text: string }) => Promise<void>;
 type Row = {
@@ -148,12 +149,18 @@ export function renderEmail(
         `The order for ${title} has been cancelled and the buyer refunded.`,
         `Details: ${orders}`,
       ]);
-    case 'new_message':
-      return wrap(`New message about ${title}`, [
-        `You have a new message about ${title}.`,
-        `Read and reply on Relofted: ${origin}`,
+    case 'new_message': {
+      // A display name is chosen by the member: keep it to one line.
+      const from = String(data.from_name || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const link = data.conversation_id ? `${origin}/?conversation=${data.conversation_id}` : origin;
+      return wrap(from ? `New message from ${from} about ${title}` : `New message about ${title}`, [
+        from ? `${from} has sent you a message about ${title}.` : `You have a new message about ${title}.`,
+        `Read and reply on Relofted: ${link}`,
         `For your protection, keep conversations and payments on Relofted.`,
       ]);
+    }
     default:
       return null;
   }
@@ -200,7 +207,12 @@ export async function sendPendingEmails(admin: SupabaseClient, send: EmailSender
   const finish = (id: number, note: string | null) =>
     admin.from('email_outbox').update({ sent_at: new Date().toISOString(), last_error: note }).eq('id', id);
   for (const row of pending.data as Row[]) {
-    const message = renderEmail(row.template, row.data, origin);
+    // A new-message email says who wrote. The name is looked up now, not stored in the queue.
+    const data =
+      row.template === 'new_message' && row.data.conversation_id
+        ? { ...row.data, from_name: await messageSender(admin, String(row.data.conversation_id), row.user_id) }
+        : row.data;
+    const message = renderEmail(row.template, data, origin);
     if (!message || Date.parse(row.created_at) < Date.now() - 86_400_000) {
       await finish(row.id, message ? 'expired' : 'unknown template');
       result.dropped++;

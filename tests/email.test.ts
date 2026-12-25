@@ -105,7 +105,16 @@ test('the queue sends once, drops stale or unsendable emails, and gives up on re
     robot: 'orders-test-1234@example.com',
   };
   const admin = {
-    from: () => {
+    from: (table: string) => {
+      // The sender of a new message is looked up by name; here the conversation is not found, so no name is added.
+      if (table !== 'email_outbox') {
+        const lookup: Record<string, any> = {
+          select: () => lookup,
+          eq: () => lookup,
+          maybeSingle: async () => ({ data: null, error: null }),
+        };
+        return lookup;
+      }
       let update: Record<string, unknown> | undefined;
       const query: Record<string, any> = {
         select: () => query,

@@ -5,6 +5,7 @@
 // queued for the three members to artifacts/conversation-flow/emails.txt. The members' addresses
 // are made up, so no email is really sent. Stripe TEST keys only; removes everything it creates.
 //   npm run test:conversation:browser
+// CHECK_BASE=http://localhost:3000 runs it against a local `npm start` instead of the test site.
 import dotenv from 'dotenv';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,13 +15,14 @@ import { chromium, type Page } from 'playwright';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { readConfig } from '../server/config.js';
+import { messageSender } from '../server/conversation-details.js';
 import { renderEmail } from '../server/email.js';
 import { assertDevelopmentOnly } from './dev-guard.js';
 
 const env = dotenv.parse(readFileSync('.env'));
 const config = readConfig(env as NodeJS.ProcessEnv);
 assertDevelopmentOnly(config);
-const base = 'https://re-golf-development.onrender.com';
+const base = (process.env.CHECK_BASE || 'https://re-golf-development.onrender.com').replace(/\/$/, '');
 const previewPassword = dotenv.parse(readFileSync('.env.render-preview')).PREVIEW_ACCESS_PASSWORD;
 const cookie = { Cookie: 'relofted_preview=' + createHash('sha256').update(previewPassword).digest('hex') };
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -213,9 +215,25 @@ try {
   step('the seller sees two conversations, each marked new, and answers both');
   const sellerPage = await open(seller);
   await sellerPage.locator('#messages-button').click();
-  await sellerPage.locator('#conversation-list [data-thread]').nth(1).waitFor();
+  const rows = sellerPage.locator('#conversation-list [data-thread]');
+  await rows.nth(1).waitFor();
+  // Each row names the other member, so two enquiries about one club can be told apart.
+  const jo = rows.filter({ hasText: 'Selling to Jo Asker (test)' });
+  const alex = rows.filter({ hasText: 'Selling to Alex Buyer (test)' });
+  assert.deepEqual([await jo.count(), await alex.count()], [1, 1]);
+  assert.match(await jo.innerText(), /New message/);
   await snap(sellerPage, 'seller-inbox-two-new');
-  await openThread(sellerPage, 'headcover');
+  await jo.click();
+  await history(sellerPage).getByText('headcover').waitFor();
+  // Opening a conversation clears its "New message" mark at once; the unopened one keeps its mark.
+  await sellerPage.waitForFunction(() => document.querySelectorAll('#conversation-list .unread-marker').length === 1);
+  assert.doesNotMatch(await jo.innerText(), /New message/);
+  assert.match(await alex.innerText(), /New message/);
+  // The server has recorded it as read too, so the mark does not come back when the list is loaded again.
+  const stillUnread = await api(seller, '/api/conversations/unread');
+  assert.equal(stillUnread.data.ids.length, 1, 'unread on the server: ' + JSON.stringify(stillUnread.data));
+  // Messages are labelled with the other member's display name.
+  assert.match(await history(sellerPage).innerText(), /Jo Asker \(test\) ·/);
   await send(sellerPage, 'Yes, the headcover comes with it. The price is firm, sorry.');
   await snap(sellerPage, 'seller-answers-asker');
   await openThread(sellerPage, 'What flex');
@@ -245,6 +263,7 @@ try {
 
   step('Jo, who did not buy, can still read the conversation about a club that has sold');
   await openThread(askerPage, 'price is firm');
+  await askerPage.locator('#thread-listing-state').filter({ hasText: 'This club has sold.' }).waitFor();
   await snap(askerPage, 'asker-after-sale');
 
   step('the seller posts it; Alex confirms it arrived and releases the payment');
@@ -272,14 +291,55 @@ try {
         )
         .order('id')
     ).data || [];
-  const text = queued
+  const rendered = [];
+  for (const row of queued) {
+    // As the server does when it sends: a new-message email names who wrote.
+    const data =
+      row.template === 'new_message'
+        ? { ...row.data, from_name: await messageSender(admin, row.data.conversation_id, row.user_id) }
+        : row.data;
+    rendered.push({ ...row, email: renderEmail(row.template, data, base) });
+  }
+  const text = rendered
     .map(row => {
-      const email = renderEmail(row.template, row.data, base);
+      const email = row.email;
       const to = users.find(user => user.id === row.user_id)!.name;
       return `TO: ${to}   (${row.template})\nSUBJECT: ${email?.subject}\n\n${email?.text}\n`;
     })
     .join('\n' + '-'.repeat(72) + '\n');
   writeFileSync(join(shots, 'emails.txt'), text);
+
+  step('the link in a new-message email opens that conversation');
+  const fromJo = rendered.find(row => row.user_id === seller.id && /from Jo Asker/.test(row.email?.subject || ''));
+  assert.ok(fromJo, 'the seller has an email naming Jo: ' + rendered.map(row => row.email?.subject).join(' | '));
+  const link = /https?:\/\/\S+\?conversation=[0-9a-f-]{36}/.exec(fromJo.email!.text)?.[0];
+  assert.ok(link, 'the email links to the conversation: ' + fromJo.email!.text);
+  await sellerPage.goto(link);
+  await history(sellerPage).getByText('is the headcover included').waitFor({ timeout: 60_000 });
+  assert.match(await sellerPage.locator('#thread-title').innerText(), /Jo Asker \(test\)/);
+  await snap(sellerPage, 'seller-opens-email-link');
+
+  step('a member who is signed out is asked to sign in, and then lands in the conversation');
+  const signedOut = await (
+    await browser.newContext({
+      httpCredentials: { username: 'preview', password: previewPassword },
+      viewport: { width: 1280, height: 900 },
+      locale: 'en-GB',
+    })
+  ).newPage();
+  pages.push(signedOut);
+  // The site allows one address 120 requests a minute, and this whole run comes from one address.
+  await signedOut.waitForTimeout(61_000);
+  await signedOut.goto(link);
+  await signedOut.locator('#auth-dialog[open]').waitFor({ timeout: 120_000 });
+  await signedOut.locator('#auth-email').fill(seller.email);
+  await signedOut.locator('#auth-password').fill(seller.password);
+  await signedOut.locator('#auth-submit').click();
+  await history(signedOut).getByText('is the headcover included').waitFor({ timeout: 60_000 });
+  // A link that is not a conversation's opens nothing.
+  await signedOut.goto(base + '/?conversation=not-a-conversation');
+  await signedOut.locator('#connection-status').filter({ hasText: 'Payments are in test mode' }).waitFor();
+  assert.equal(await signedOut.locator('#messages-dialog[open]').count(), 0);
   console.log(`   ${queued.length} emails: ${queued.map(row => row.template).join(', ')}`);
   console.log(`\nConversation run passed. Pictures and emails are in ${shots}.`);
 } catch (error) {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { searchFilters } from './search.js';
 import { HttpError } from './errors.js';
 import { missing } from './db.js';
+import { describeConversations, recordRead } from './conversation-details.js';
 
 function check(error: { code?: string } | null) {
   if (!error) return;
@@ -20,6 +21,8 @@ export function socialRoutes(
   app: Express,
   authenticate: (req: Request) => Promise<{ db: SupabaseClient; user: User }>,
   listingColumns: () => Promise<string>,
+  /** The server's own database client, used only to add the other member's display name and the club's state. */
+  admin: SupabaseClient | null = null,
 ) {
   app.get('/api/me/favourites', async (req, res) => {
     const { db, user } = await authenticate(req);
@@ -85,7 +88,7 @@ export function socialRoutes(
     res.json({ ok: true });
   });
   app.get('/api/conversations', async (req, res) => {
-    const { db } = await authenticate(req);
+    const { db, user } = await authenticate(req);
     const { page } = pageInput.parse(req.query);
     const { data, error, count } = await db
       .from('conversations')
@@ -94,7 +97,7 @@ export function socialRoutes(
       .order('id')
       .range((page - 1) * 20, page * 20 - 1);
     check(error);
-    res.json({ conversations: data, total: count });
+    res.json({ conversations: await describeConversations(admin, data || [], user.id), total: count });
   });
   // Conversations holding a message the caller has not seen. Empty until the migration is applied.
   app.get('/api/conversations/unread', async (req, res) => {
@@ -176,15 +179,9 @@ export function socialRoutes(
     // Reading the latest page records the caller's place, which clears the unread marker.
     // Best effort: a failure here must not stop the messages being shown.
     const latest = messages.data?.[0]?.id;
-    if (!before && latest)
-      await db
-        .from('conversation_reads')
-        .upsert(
-          { conversation_id: thread.id, user_id: user.id, last_read_id: latest },
-          { onConflict: 'conversation_id,user_id' },
-        );
+    if (!before && latest) await recordRead(db, thread.id, user.id, latest);
     res.json({
-      conversation: thread,
+      conversation: (await describeConversations(admin, [thread], user.id))[0],
       messages: messages.data?.slice(0, 50).reverse(),
       hasMore: (messages.data?.length || 0) > 50,
       blocked: !!blocks.data?.length,
