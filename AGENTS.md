@@ -96,7 +96,7 @@ for someone who is not a developer.
 | Error monitoring: report a server fault with `reportError`, never a bare `console.error`. It logs the fault and, when `ERROR_MONITOR_DSN` is set, sends it to Sentry. Never pass it anything about a person | `server/error-monitor.ts` |
 | Tests | `tests/*.test.ts` (run on your computer); `scripts/test-*.ts` (run against the test site) |
 | Hosting and environment settings | `render.yaml`, `render-cleanup.yaml` (Render); `.env.example` lists every setting; `server/config.ts` reads them |
-| Launch-day steps, legal review | `GO_LIVE.md`, `LEGAL_REVIEW.md` |
+| Launch-day steps, legal review, drafts of the owner's launch paperwork | `GO_LIVE.md`, `LEGAL_REVIEW.md`, `docs/launch/` |
 | Hook scripts and their settings | `scripts/hooks/`, `.githooks/`, `.claude/settings.json` |
 | CI workflows | `.github/workflows/` |
 | Plan | `docs/plan/plan.md` |
