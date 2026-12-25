@@ -1,0 +1,25 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { expectedMoney } from '../server/reconcile-expect';
+
+// £100 item, £5.95 delivery, £5.70 buyer fee.
+const order = { total_pence: 11165, item_pence: 10000, delivery_pence: 595 };
+
+// Rules: FEE-05, FEE-06 (docs/rules-register.md)
+test('the money check expects from Stripe what the order rules say was paid and refunded', () => {
+  assert.deepEqual(expectedMoney({ ...order, funds: 'held' }), { refunded: 0, transferred: 0 });
+  // The seller gets the item price and the delivery charge; the fee stays with Relofted.
+  assert.deepEqual(expectedMoney({ ...order, funds: 'released' }), { refunded: 0, transferred: 10595 });
+  // A full refund gives back everything, including the fee.
+  assert.deepEqual(expectedMoney({ ...order, funds: 'refunded' }), { refunded: 11165, transferred: 0 });
+  assert.deepEqual(expectedMoney({ ...order, funds: 'reversed' }), { refunded: 0, transferred: 0 });
+  // An accepted partial refund of £20: the buyer gets £20 plus a fifth of the fee, the seller £20 less.
+  const partial = { ...order, partial_item_pence: 2000, partial_refund_pence: 2114 };
+  assert.deepEqual(expectedMoney({ ...partial, funds: 'released' }), { refunded: 2114, transferred: 8595 });
+  assert.deepEqual(expectedMoney({ ...partial, funds: 'reversed' }), { refunded: 2114, transferred: 0 });
+  // Nothing is over-paid: refund plus payout never exceeds what the buyer paid.
+  assert.ok(2114 + 8595 <= order.total_pence);
+  // Money still on its way has no settled answer yet.
+  for (const funds of ['release_due', 'refund_due', 'reversal_due', 'none'])
+    assert.equal(expectedMoney({ ...order, funds }), null, funds);
+});

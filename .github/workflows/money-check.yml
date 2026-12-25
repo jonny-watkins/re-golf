@@ -18,16 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
-    env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-      # A restricted, read-only Stripe key is enough: the check never changes anything.
-      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
-      ALLOW_LIVE_PAYMENTS: 'true'
+    # The secrets are given only to the two steps that need them, never to the step that installs
+    # packages, so that no package's install script can read them.
     steps:
       - id: configured
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
         run: |
           if [ -n "$SUPABASE_SECRET_KEY" ] && [ -n "$STRIPE_SECRET_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
           else echo "No production secrets yet: nothing to check."; fi
@@ -41,4 +38,12 @@ jobs:
       - if: steps.configured.outputs.ready == 'true'
         run: npm ci
       - if: steps.configured.outputs.ready == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          # A restricted, read-only Stripe key is enough: the check never changes anything.
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          ALLOW_LIVE_PAYMENTS: 'true'
         run: npm run orders:reconcile -- 60
