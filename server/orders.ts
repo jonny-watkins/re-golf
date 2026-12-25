@@ -2,6 +2,7 @@ import express, { type Express, type Request, type Response } from 'express';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
+import { reportError } from './error-monitor.js';
 import type { OrderRow, PaymentEvent, Payments } from './payments.js';
 import { rateLimit } from 'express-rate-limit';
 import { missing, must } from './db.js';
@@ -88,7 +89,7 @@ export async function handlePaymentEvent(admin: SupabaseClient, event: PaymentEv
       'Order lookup',
     );
     if (!order) {
-      console.error('Payment event for unknown order', event.id);
+      reportError('Payment event for unknown order', undefined, { event: event.id });
       return;
     }
     if (event.amount !== order.total_pence || event.currency !== 'gbp')
@@ -107,7 +108,7 @@ export async function handlePaymentEvent(admin: SupabaseClient, event: PaymentEv
         { onConflict: 'order_id' },
       );
       // A missing address must not block recording the payment; support can recover it from the provider.
-      if (saved.error) console.error('Delivery address could not be saved for order', order.id);
+      if (saved.error) reportError('Delivery address could not be saved for order', undefined, { order: order.id });
     }
     must(
       await admin.rpc('order_system', {
@@ -140,7 +141,7 @@ export async function handlePaymentEvent(admin: SupabaseClient, event: PaymentEv
       'Order lookup',
     );
     if (!order) {
-      console.error('Card dispute for unknown payment', event.id);
+      reportError('Card dispute for unknown payment', undefined, { event: event.id });
       return;
     }
     must(
@@ -202,7 +203,7 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
       result.reversed++;
     } catch (error) {
       result.failed++;
-      console.error('Payout reversal failed for order', order.id, error instanceof Error ? error.message : '');
+      reportError('Payout reversal failed for order', error, { order: order.id });
     }
   }
   const refunds = must(
@@ -219,7 +220,7 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
       result.refunded++;
     } catch (error) {
       result.failed++;
-      console.error('Refund failed for order', order.id, error instanceof Error ? error.message : '');
+      reportError('Refund failed for order', error, { order: order.id });
     }
   }
   const releaseQueue = (select: string) =>
@@ -239,7 +240,7 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
       result.partially_refunded++;
     } catch (error) {
       result.failed++;
-      console.error('Partial refund failed for order', order.id, error instanceof Error ? error.message : '');
+      reportError('Partial refund failed for order', error, { order: order.id });
     }
   }
   if (releases.length) {
@@ -285,7 +286,7 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
         result.released++;
       } catch (error) {
         result.failed++;
-        console.error('Release failed for order', order.id, error instanceof Error ? error.message : '');
+        reportError('Release failed for order', error, { order: order.id });
       }
     }
   }
@@ -520,7 +521,8 @@ export function orderRoutes(
       .update({ protection_requested_at: new Date().toISOString() })
       .eq('id', order.id)
       .is('protection_requested_at', null);
-    if (noted.error && !missing(noted.error)) console.error('Protection request time not saved for order', order.id);
+    if (noted.error && !missing(noted.error))
+      reportError('Protection request time not saved for order', undefined, { order: order.id });
     // A repeated request for an order that has moved on returns it without a new payment page.
     if (order.status !== 'awaiting_payment') {
       res.json({ order });
@@ -530,7 +532,7 @@ export function orderRoutes(
     try {
       url = await startPayment(order, user.email);
     } catch (error) {
-      console.error('Checkout could not be started for order', order.id, error instanceof Error ? error.message : '');
+      reportError('Checkout could not be started for order', error, { order: order.id });
       await db.rpc('order_action', { p_action: 'cancel', p_order: order.id });
       throw new HttpError(503, 'Payment could not be started. You have not been charged; please try again.');
     }

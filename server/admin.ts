@@ -2,6 +2,7 @@ import type { Express, Request } from 'express';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
+import { reportError } from './error-monitor.js';
 import { missing, must, type Result } from './db.js';
 import { sendIssuePhoto } from './orders.js';
 
@@ -29,7 +30,8 @@ export function adminRoutes(
   async function record(user: User, action: string, target: string, note?: string) {
     console.log('Admin action:', JSON.stringify({ admin: user.id, action, target }));
     const saved = await admin.from('admin_actions').insert({ admin_id: user.id, action, target, note: note || null });
-    if (saved.error && !missing(saved.error)) console.error('Admin action could not be recorded:', saved.error.code);
+    if (saved.error && !missing(saved.error))
+      reportError('Admin action could not be recorded', undefined, { code: String(saved.error.code) });
   }
   const note = z.object({ note: z.string().trim().min(3).max(1000) }).strict();
 
@@ -213,10 +215,7 @@ export function adminRoutes(
       );
     await record(user, `order_${input.decision}`, id, input.note);
     // Move the money now rather than at the next scheduled run; failures are retried there.
-    if (settle)
-      await settle().catch(error =>
-        console.error('Settlement after support decision failed:', error instanceof Error ? error.message : ''),
-      );
+    if (settle) await settle().catch(error => reportError('Settlement after support decision failed', error));
     res.json({ order: must(await admin.from('orders').select('id,status,funds').eq('id', id).single(), 'Order') });
   });
 

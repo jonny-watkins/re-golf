@@ -9,6 +9,7 @@ import { normalisePhoto } from './images.js';
 import type { AppConfig } from './config.js';
 import { socialRoutes } from './social.js';
 import { HttpError } from './errors.js';
+import { reportError } from './error-monitor.js';
 import { orderRoutes, paymentWebhook, settleOrders } from './orders.js';
 import { stripePayments, type Payments } from './payments.js';
 import { adminRoutes } from './admin.js';
@@ -547,12 +548,8 @@ export function createApp(
       res.status(413).json({ error: 'Request is too large.' });
       return;
     }
-    console.error(
-      'Request failed:',
-      _req.method,
-      _req.path,
-      error instanceof Error ? error.stack || error.message : 'Unknown error',
-    );
+    // The route as written in the code ("/api/orders/:id"), not the address asked for, which can name a person or item.
+    reportError('Request failed', error, { method: _req.method, route: String(_req.route?.path || 'unknown') });
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   };
   app.use(handleError);
