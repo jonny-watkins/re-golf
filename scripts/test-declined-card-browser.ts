@@ -219,6 +219,17 @@ try {
   await page.locator('#orders-status').filter({ hasText: 'Payment was not completed' }).waitFor({ timeout: 30_000 });
   const notice = (await page.locator('#orders-status').innerText()).trim();
   const purchase = page.locator('#orders-purchases .order-row').filter({ hasText: title });
+  // A buyer sees their own purchase before the set-up prompts meant for sellers.
+  assert.ok(
+    await page.evaluate(() =>
+      Boolean(
+        document
+          .getElementById('orders-purchases')!
+          .compareDocumentPosition(document.getElementById('orders-payouts')!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ),
+    'purchases come before the seller prompts',
+  );
   await purchase.filter({ hasText: 'Not yet paid' }).waitFor({ timeout: 30_000 });
   const row = (await purchase.innerText()).replace(/\s+/g, ' ').trim();
   console.log('   Relofted shows:', JSON.stringify(notice));

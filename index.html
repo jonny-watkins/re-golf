@@ -220,6 +220,8 @@
       <p class="estimate-note">Relofted holds every payment until the buyer has received the item and had time to check it. Sellers must use tracked postage.</p>
       <button id="orders-refresh" type="button" class="button button-outline">Refresh</button>
       <p id="orders-status" role="status" aria-live="polite"></p>
+      <h3>Your purchases</h3><div id="orders-purchases"></div>
+      <h3>Selling</h3>
       <div id="orders-payouts"></div>
       <div id="orders-tax"></div>
       <form id="tax-form" hidden>
@@ -242,7 +244,6 @@
         <div class="field"><label for="sending-phone">Phone (optional, some couriers text you about collection)</label><input id="sending-phone" type="tel" maxlength="16" autocomplete="tel"></div>
         <button type="submit" class="button button-dark">Save sending address</button>
       </form>
-      <h3>Your purchases</h3><div id="orders-purchases"></div>
       <h3>Your sales</h3><div id="orders-sales"></div>
     </div>
   </dialog>
