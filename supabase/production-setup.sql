@@ -2403,6 +2403,7 @@ create table private.order_release_claims (
   order_id uuid primary key references public.orders(id) on delete cascade,
   claimed_at timestamptz not null default now()
 );
+alter table private.order_release_claims enable row level security;
 revoke all on private.order_release_claims from public, anon, authenticated;
 
 -- True if this run now holds the claim and may pay the seller.
