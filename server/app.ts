@@ -94,6 +94,8 @@ export function createApp(
     helmet({
       // Vite development uses inline scripts. Production has a stricter policy below.
       contentSecurityPolicy: false,
+      // No other website may show Relofted inside a frame (matches frame-ancestors in the policy).
+      frameguard: { action: 'deny' },
       strictTransportSecurity: config.origin.startsWith('https:'),
     }),
   );

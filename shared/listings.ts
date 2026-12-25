@@ -1,12 +1,8 @@
 import { z } from 'zod';
-import { parcelSizeIds } from './parcels.js';
+import { categories, conditions, handednessOptions, shaftFlexOptions } from './listing-options.js';
+import { parcelSizeIds } from './parcel-sizes.js';
 
-export const categories = ['Drivers', 'Irons', 'Putters', 'Wedges', 'Woods', 'Bags & gear'] as const;
-export const conditions = ['New', 'Very good', 'Good', 'Well played'] as const;
-export const handednessOptions = ['Right', 'Left', 'Ambidextrous'] as const;
-export const shaftFlexOptions = ['Ladies', 'Senior', 'Regular', 'Stiff', 'Extra stiff', 'Uniflex'] as const;
-export const maxPhotos = 6;
-export const maxPhotoBytes = 8 * 1024 * 1024;
+export * from './listing-options.js';
 export const listingInput = z
   .object({
     name: z.string().trim().min(1).max(70),

@@ -1,5 +1,5 @@
 import { trackingLink } from '../shared/tracking';
-import { maxPhotoBytes } from '../shared/listings';
+import { maxPhotoBytes } from '../shared/listing-options';
 
 const maxIssuePhotos = 4; // per person, enforced by the database
 type Order = {

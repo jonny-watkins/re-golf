@@ -1,15 +1,8 @@
 import { createClient, type SupabaseClient, type Session } from '@supabase/supabase-js';
-import {
-  categories,
-  conditions,
-  maxPhotos,
-  maxPhotoBytes,
-  type ListingPhoto,
-  type Listing,
-  type ListingInput,
-} from '../shared/listings';
+import { categories, conditions, maxPhotos, maxPhotoBytes } from '../shared/listing-options';
+import type { ListingPhoto, Listing, ListingInput } from '../shared/listings';
 import { artSvg } from './art';
-import { parcelForCategory, parcelSizes, type ParcelSize } from '../shared/parcels';
+import { parcelForCategory, parcelSizes, type ParcelSize } from '../shared/parcel-sizes';
 import { sampleListings } from './samples';
 import { setupMessages } from './messages';
 import { setupOrders } from './orders';
@@ -292,7 +285,7 @@ function renderCards() {
     ? shown
         .map(
           item => `<article class="listing">
-    <div class="listing-visual" style="--tone:#e5ebdb"><span class="condition-label">${escapeHtml(item.condition)}</span>
+    <div class="listing-visual"><span class="condition-label">${escapeHtml(item.condition)}</span>
     <button class="icon-button save-button${saved.has(item.id) ? ' saved' : ''}" type="button" data-save="${item.id}" aria-label="${saved.has(item.id) ? 'Unsave club' : 'Save club'}" aria-pressed="${saved.has(item.id)}" ${item.sample ? 'disabled' : ''}>${saved.has(item.id) ? '♥' : '♡'}</button>${sortedPhotos(item)[0] ? photoImage(sortedPhotos(item)[0].id, `${item.brand} ${item.name}`) : artSvg(artMap[item.category])}</div>
     <div class="listing-info"><div class="listing-meta"><span class="category-label">${escapeHtml(item.category)}</span><span>${item.sample ? 'Example listing' : item.status === 'archived' ? 'Archived' : 'Seller listing'}</span></div>
     <h3>${escapeHtml(item.brand)} ${escapeHtml(item.name)}</h3><div class="listing-sub">${escapeHtml(item.location)} · ${escapeHtml(item.condition)}</div>

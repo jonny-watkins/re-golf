@@ -6,23 +6,15 @@ import { resolve } from 'node:path';
 import { listingPages } from './pages.js';
 import { createApp } from './app.js';
 import { readConfig } from './config.js';
+import { contentSecurityPolicy } from './security-headers.js';
 
 const config = readConfig(process.env);
 const app = createApp(config);
 const built = import.meta.url.endsWith('/server.js');
 if (built) {
   app.use(
-    helmet.contentSecurityPolicy({
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        connectSrc: ["'self'", ...(config.supabaseUrl ? [config.supabaseUrl] : [])],
-        imgSrc: ["'self'", 'data:', 'blob:'],
-        objectSrc: ["'none'"],
-        upgradeInsecureRequests: config.origin.startsWith('https:') ? [] : null,
-      },
-    }),
+    // Only the directives listed in security-headers.ts: none of helmet's looser defaults are added.
+    helmet.contentSecurityPolicy({ useDefaults: false, directives: contentSecurityPolicy(config) }),
   );
   // Listing pages are the app page with the listing's own title and link preview.
   const page = readFileSync(resolve('dist/client/index.html'), 'utf8');

@@ -10,3 +10,5 @@ index.html
 # Starter-kit hook scripts keep their own style, so they stay comparable with the kit.
 scripts/hooks/
 scripts/install-git-hooks.mjs
+# Moved unchanged from index.html, which is also left as written.
+src/styles.css

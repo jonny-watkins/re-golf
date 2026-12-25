@@ -22,7 +22,7 @@ This is the **only current plan** for the golf club marketplace.
 
 ## Next task
 
-Task 17.
+Task 19.
 
 ## Goals
 
@@ -72,7 +72,7 @@ it and say when.
 | 14 | Check in a browser on the test site what a buyer sees when their card is declined. | – | done | 25 December 2026, `npm run test:declined:browser`, passed on the test site. Stripe says "Your card was declined. Try another card." and keeps the buyer on its page; nothing is charged and the item stays reserved. Back on Relofted the buyer is told "Payment was not completed" and offered Pay and Cancel. A second card then completed the order, with one successful charge. |
 | 15 | Send one of each email to a real inbox (`npx tsx scripts/send-sample-emails.ts <address>`) and check the wording, the links and whether any lands in spam. None has been read in a real inbox yet. | – | todo | |
 | 16 | Bring the development database under the migration tool: run `npm run db:baseline` once and confirm `npm run db:status`. The commands have not yet been run against a real database. | O5 | todo | |
-| 17 | Tighten the site's content security policy (the browser rule for what the page may load) before the live site opens. | – | todo | |
+| 17 | Tighten the site's content security policy (the browser rule for what the page may load) before the live site opens. | – | done | 25 December 2026. The policy now refuses everything not named: no inline styles or scripts, nothing from other websites, no framing. Checked in a browser on a local copy of the built site (`npm run test:csp:browser`): five pages, nothing refused. Not yet checked on the test site, which is deployed by hand: after the next deploy, run `npm run test:csp:browser -- https://re-golf-development.onrender.com` and the other browser checks, which cover the signed-in screens. |
 | 18 | Error monitoring: a service that records server errors and alerts the owner. Needs an account from the owner when the task starts. | – | todo | |
 | 19 | Accessibility check (keyboard only, screen reader, colour contrast) and a slow-connection check, with fixes. | – | todo | |
 
