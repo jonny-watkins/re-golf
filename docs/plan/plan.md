@@ -22,7 +22,7 @@ This is the **only current plan** for the golf club marketplace.
 
 ## Next task
 
-Task 8.
+Task 14.
 
 ## Goals
 
@@ -63,7 +63,7 @@ it and say when.
 | 5 | Bring the open items of `LAUNCH_CHECKLIST.md` into this plan, so there is one plan. Update `README.md` and the `launch-review` skill to point here, and delete `docs/archive/`. | 3 | done | 25 December 2026. Open items became tasks 9 to 19, owner's actions O1 to O6, questions Q10 and Q11, and Follow-ups. `LAUNCH_CHECKLIST.md` was deleted with `docs/archive/`. |
 | 6 | The owner looks over the `payments` branch and it is merged into `main`, so that new branches can start from `main` as `AGENTS.md` asks. Until then, branch from `payments`. | – | todo | |
 | 7 | When the live Render service and Supabase project exist, add their names to `scripts/hooks/guard.config.mjs`. | `GO_LIVE.md` steps 1 and 3 | todo | |
-| 8 | Name each rule's ID from `docs/rules-register.md` in the test that proves it, and add tests for the two rules that have none: ORD-03 (the limit of 10 checkouts an hour) and ORD-13 (UK delivery addresses only). | 3 | todo | |
+| 8 | Name each rule's ID from `docs/rules-register.md` in the test that proves it, and add tests for the two rules that have none: ORD-03 (the limit of 10 checkouts an hour) and ORD-13 (UK delivery addresses only). | 3 | done | 25 December 2026. 61 tests name their rules, and a new test fails if a rule in the register is named by none. Tests were added for ORD-03 and ORD-13, and for two more rules found to have none: ACC-05 (no account deletion during an order) and LIST-09 (the private-seller confirmation on a first listing). |
 | 9 | In-app postage, part 1: show the buyer live postage prices from Sendcloud at checkout, by parcel size, and charge postage at cost price (Decisions: Who pays postage). The test site must never buy a real label. | O1, O2 | todo | |
 | 10 | In-app postage, part 2: buy the label when the buyer pays and give it to the seller to print; cancel the label if the order is cancelled. Entering a tracking number by hand stays as the fallback. | 9 | todo | |
 | 11 | In-app postage, part 3: tracking updates from Sendcloud mark an order posted and delivered. | 10 | todo | |
