@@ -3,13 +3,18 @@
 // from .env (or the environment) and sends real emails through the email provider.
 //   npx tsx scripts/send-sample-emails.ts you@yourinbox.example
 //   npx tsx scripts/send-sample-emails.ts you@yourinbox.example order_sold new_message
+// Add --origin=https://relofted.co.uk to send them with the live site's address in the links, as
+// members will get them: mail providers judge an email partly by where its links go.
 import dotenv from 'dotenv';
 import { existsSync, readFileSync } from 'node:fs';
 import { readConfig } from '../server/config.js';
 import { renderEmail, resendSender, undeliverable } from '../server/email.js';
 
 const config = readConfig(existsSync('.env') ? (dotenv.parse(readFileSync('.env')) as NodeJS.ProcessEnv) : process.env);
-const [to, ...only] = process.argv.slice(2);
+const linkOrigin = process.argv.find(value => value.startsWith('--origin='))?.slice('--origin='.length);
+const [to, ...only] = process.argv.slice(2).filter(value => !value.startsWith('--'));
+if (linkOrigin && !/^https:\/\/[a-z0-9.-]+$/.test(linkOrigin))
+  throw new Error('--origin must look like https://relofted.co.uk');
 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to || '') || undeliverable(to)) throw new Error('Give a real inbox address.');
 if (!config.emailApiKey || !config.emailFrom) throw new Error('Set EMAIL_API_KEY and EMAIL_FROM first.');
 
@@ -52,9 +57,9 @@ const templates = [
 ].filter(name => !only.length || only.includes(name));
 
 // Links in a sample must open on a phone, so a local address is replaced by the hosted preview.
-const origin = /localhost|127\.0\.0\.1/.test(config.origin)
-  ? 'https://re-golf-development.onrender.com'
-  : config.origin;
+const origin =
+  linkOrigin ||
+  (/localhost|127\.0\.0\.1/.test(config.origin) ? 'https://re-golf-development.onrender.com' : config.origin);
 const send = resendSender(config.emailApiKey, config.emailFrom);
 let failed = 0;
 for (const template of templates) {
@@ -69,5 +74,7 @@ for (const template of templates) {
   // The provider allows only a couple of sends a second.
   await new Promise(resolve => setTimeout(resolve, 700));
 }
-console.log(`\n${templates.length - failed} of ${templates.length} sent from ${config.emailFrom}.`);
+console.log(
+  `\n${templates.length - failed} of ${templates.length} sent from ${config.emailFrom}, with links to ${origin}.`,
+);
 process.exitCode = failed ? 1 : 0;
