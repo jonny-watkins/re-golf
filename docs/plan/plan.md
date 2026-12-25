@@ -22,7 +22,7 @@ This is the **only current plan** for the golf club marketplace.
 
 ## Next task
 
-Task 15, once the owner has given the inbox address it needs. Until then no task is ready to start: see "For the owner to do" and "Questions for the business".
+Task 20.
 
 ## Goals
 
@@ -70,11 +70,12 @@ it and say when.
 | 12 | In-app postage, stage 2: return labels bought in the app, and extra cover based on the item price. | 11 | todo | |
 | 13 | Delete the photos of a reported problem a set time after the order is settled. | Q11 | todo | |
 | 14 | Check in a browser on the test site what a buyer sees when their card is declined. | – | done | 25 December 2026, `npm run test:declined:browser`, passed on the test site. Stripe says "Your card was declined. Try another card." and keeps the buyer on its page; nothing is charged and the item stays reserved. Back on Relofted the buyer is told "Payment was not completed" and offered Pay and Cancel. A second card then completed the order, with one successful charge. |
-| 15 | Send one of each email to a real inbox (`npx tsx scripts/send-sample-emails.ts <address>`) and check the wording, the links and whether any lands in spam. None has been read in a real inbox yet. | – | todo | |
+| 15 | Send one of each email to a real inbox (`npx tsx scripts/send-sample-emails.ts <address>`) and check the wording, the links and whether any lands in spam. None has been read in a real inbox yet. | – | done | 25 December 2026. All 21 sent to a Relofted address that forwards to a Gmail inbox. 17 reached the inbox (one under the Promotions tab) and 4 were put in spam. Spam cannot be opened by the tool used to look, so which four is worked out from the ones that arrived: "You sold", "Has it arrived?", "The buyer reported a problem" and "New message". Why is not known: see task 20. The wording of all 21 was read and nothing needed changing. The links are right in form but point at the test site, because the samples were sent from a developer's computer; the sample order behind them does not exist, so nobody has followed a link from a real email to a real order yet. |
 | 16 | Bring the development database under the migration tool: run `npm run db:baseline` once and confirm `npm run db:status`. The commands have not yet been run against a real database. | O5 | todo | |
 | 17 | Tighten the site's content security policy (the browser rule for what the page may load) before the live site opens. | – | done | 25 December 2026. The policy now refuses everything not named: no inline styles or scripts, nothing from other websites, no framing. Checked in a browser on a local copy of the built site (`npm run test:csp:browser`): five pages, nothing refused. Not yet checked on the test site, which is deployed by hand: after the next deploy, run `npm run test:csp:browser -- https://re-golf-development.onrender.com` and the other browser checks, which cover the signed-in screens. |
 | 18 | Error monitoring: a service that records server errors and alerts the owner. Needs an account from the owner when the task starts. | – | todo | |
 | 19 | Accessibility check (keyboard only, screen reader, colour contrast) and a slow-connection check, with fixes. | – | done | 25 December 2026. New check, `npm run test:a11y:browser`: automated accessibility rules (WCAG 2.1 A and AA) on 14 screens, every window opened, tabbed through and closed from the keyboard, and a visit on a slow mobile connection. Fixed what it found: faint grey text darkened, a clear focus mark on everything the Tab key reaches, a "Skip to the listings" link, two labelling faults, and the site is now sent compressed and kept by the browser (first visit on a slow connection: 335 kB and 8 seconds before, 97 kB and 3.5 seconds after). Run on a local copy of the built site, not yet on the test site. Not done: nobody has listened to the site with a real screen reader, and the screens that need an order or a support login (paying, returns, support) were not covered: see Follow-ups. |
+| 20 | Find out why 4 of the 21 sample emails were put in spam (task 15) and fix it. Start by sending the samples straight to a Gmail inbox and an Outlook inbox, not through forwarding, and read the reason each provider gives. Known so far: the sending domain has its signing key and sender records published; the emails are plain text; the sample links point at the test site, not relofted.co.uk. An email in spam means a seller may not know they have sold, so this should be settled before the invited pilot. | 15 | todo | |
 
 ## For the owner to do
 
