@@ -149,7 +149,7 @@
   <dialog id="sell-dialog" aria-labelledby="sell-dialog-title">
     <div class="dialog-inner">
       <div class="dialog-head">
-        <div><h2 id="sell-dialog-title">List a club</h2><p>Add the details and show buyers the condition of your equipment.</p></div>
+        <div><h2 id="sell-dialog-title">List an item</h2><p>Add the details and show buyers the condition of your equipment.</p></div>
         <button class="icon-button" type="button" data-close-dialog aria-label="Close listing form"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
       <form id="sell-form">
@@ -167,7 +167,7 @@
           <div class="field"><label for="club-loft">Loft in degrees (optional)</label><input id="club-loft" name="loft" type="number" min="1" max="90" step="0.5" placeholder="e.g. 10.5"></div>
         </div>
           <div class="field full"><label for="club-description">Description</label><textarea id="club-description" name="description" rows="4" maxlength="2000" placeholder="Describe wear, specifications, and anything a buyer should know."></textarea></div>
-        <div class="field full"><label for="club-photos">Photos</label><p id="photo-help" class="photo-help">Up to six JPEG, PNG or WebP photos, 8 MB each. Include the face, shaft and any wear. New photos upload when you save. Changes to existing photos save immediately.</p><input id="club-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photo-help photo-status"><div id="photo-editor" class="photo-grid"></div><p id="photo-status" role="status" class="photo-help"></p></div>
+        <div class="field full"><label for="club-photos">Photos</label><p id="photo-help" class="photo-help">Up to six JPEG, PNG or WebP photos, 8 MB each. <span id="photo-hint">Include the face, shaft and any wear.</span> New photos upload when you save. Changes to existing photos save immediately.</p><input id="club-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photo-help photo-status"><div id="photo-editor" class="photo-grid"></div><p id="photo-status" role="status" class="photo-help"></p></div>
         <label class="confirm-line" id="genuine-line"><input id="genuine-undamaged" name="genuine_undamaged" type="checkbox"> <span>This item is genuine, not a replica or counterfeit, and has no damage beyond cosmetic wear (for example, no cracks to the head or face). Replicas and damaged clubs cannot be listed.</span></label>
         <label class="confirm-line" id="private-seller-line"><input id="private-seller" name="private_seller" type="checkbox"> <span>I am selling my own golf equipment as a private individual, not as a business or for resale. <a href="/terms.html" target="_blank" rel="noopener">Terms</a></span></label>
         <button class="button button-dark button-wide" type="submit">Save listing</button>
@@ -192,7 +192,7 @@
   <dialog id="messages-dialog" aria-labelledby="messages-title">
     <div class="dialog-inner">
       <div class="dialog-head"><h2 id="messages-title">Messages</h2><button class="icon-button" type="button" data-close-dialog aria-label="Close messages">×</button></div>
-      <p>Ask about a club and keep the conversation here. Always pay through Relofted checkout so your payment is protected.</p>
+      <p>Ask about an item and keep the conversation here. Always pay through Relofted checkout so your payment is protected.</p>
       <div id="conversation-list" class="conversation-list"></div>
       <div class="message-actions"><button id="previous-conversations" type="button" class="button button-light">Previous</button><span id="conversation-page"></span><button id="next-conversations" type="button" class="button button-light">Next</button><button id="refresh-messages" type="button" class="button button-outline">Refresh</button></div>
       <section id="thread-panel" hidden aria-labelledby="thread-title">
@@ -200,7 +200,7 @@
         <p id="thread-listing-state"></p>
         <button id="older-messages" type="button" class="button button-light" hidden>Load older messages</button>
         <ol id="message-history" aria-label="Message history"></ol>
-        <p id="messages-empty">No messages yet. Say hello or ask about the club.</p>
+        <p id="messages-empty">No messages yet. Say hello or ask about the item.</p>
         <p id="block-status" role="status"></p>
         <form id="message-form"><div class="field"><label for="message-body">Your message</label><textarea id="message-body" maxlength="2000" rows="3" required></textarea></div><button id="send-message" class="button button-dark" type="submit">Send message</button></form>
         <div class="message-actions"><button id="block-user" type="button" class="button button-outline">Block golfer</button><button id="report-user" type="button" class="button button-outline">Report conversation</button></div>

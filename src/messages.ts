@@ -83,9 +83,9 @@ export function setupMessages(api: Api, userId: () => string | undefined, signIn
       : 'Conversation';
     el('thread-listing-state').textContent =
       active?.listing_state === 'sold'
-        ? 'This club has sold.'
+        ? 'This item has sold.'
         : active?.listing_state === 'withdrawn'
-          ? 'This club is no longer for sale.'
+          ? 'This item is no longer for sale.'
           : '';
     const list = el('message-history');
     list.replaceChildren();
@@ -174,7 +174,7 @@ export function setupMessages(api: Api, userId: () => string | undefined, signIn
     el<HTMLButtonElement>('previous-conversations').disabled = page <= 1;
     el<HTMLButtonElement>('next-conversations').disabled = page * 20 >= result.total;
     el('conversation-page').textContent = `Page ${page}`;
-    status(result.conversations.length ? '' : 'No conversations yet. Open a club and choose Message seller.');
+    status(result.conversations.length ? '' : 'No conversations yet. Open a listing and choose Message seller.');
   }
   el('messages-button').addEventListener('click', () => {
     if (!userId()) {

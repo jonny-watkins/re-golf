@@ -214,7 +214,7 @@ try {
     .waitFor();
   const breakdown = (await buyerPage.locator('#price-breakdown').innerText()).replace(/\s+/g, ' ');
   for (const line of [
-    'Club price: £5.00',
+    'Item price: £5.00',
     `Buyer protection fee: ${gbp(fee)}`,
     'Tracked delivery: £5.95',
     `Total to pay: ${gbp(1095 + fee)}`,

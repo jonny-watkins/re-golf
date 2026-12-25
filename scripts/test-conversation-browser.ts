@@ -268,7 +268,7 @@ try {
 
   step('Jo, who did not buy, can still read the conversation about a club that has sold');
   await openThread(askerPage, 'price is firm');
-  await askerPage.locator('#thread-listing-state').filter({ hasText: 'This club has sold.' }).waitFor();
+  await askerPage.locator('#thread-listing-state').filter({ hasText: 'This item has sold.' }).waitFor();
   await snap(askerPage, 'asker-after-sale');
 
   step('the seller posts it; Alex confirms it arrived and releases the payment');

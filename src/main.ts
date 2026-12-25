@@ -446,8 +446,8 @@ function showListing(item: Card, canBuy: boolean | null) {
     .join(' · ');
   el('price-breakdown').textContent =
     pricing && !current.sample
-      ? `Club price: ${pounds(current.price_pence)} · ${pounds(withFee(current.price_pence))} including buyer protection, plus ${pounds(pricing.deliveryPence)} tracked delivery`
-      : `Club price: ${pounds(current.price_pence)}`;
+      ? `Item price: ${pounds(current.price_pence)} · ${pounds(withFee(current.price_pence))} including buyer protection, plus ${pounds(pricing.deliveryPence)} tracked delivery`
+      : `Item price: ${pounds(current.price_pence)}`;
   el('admin-takedown').hidden = !support.isAdmin || !!current.sample || current.status !== 'active';
   el('owner-actions').hidden = current.sample || current.seller_id !== session?.user.id || current.status !== 'active';
   el('message-seller').hidden =
@@ -564,7 +564,7 @@ function openSell(item?: Card) {
   pendingPhotos = [];
   existingPhotos = item ? sortedPhotos(item).map(photo => ({ ...photo })) : [];
   sellForm.reset();
-  el('sell-dialog-title').textContent = item ? 'Edit your listing' : 'List a club';
+  el('sell-dialog-title').textContent = item ? 'Edit your listing' : 'List an item';
   // New listings carry the private-seller declaration (terms section 4); edits do not need it again.
   el('private-seller-line').hidden = Boolean(item);
   el<HTMLInputElement>('private-seller').required = !item;
@@ -710,7 +710,7 @@ el('checkout-button').addEventListener('click', async () => {
       const quote = await orders.quote(id);
       if (current?.id !== id) return;
       el('price-breakdown').innerHTML = [
-        ['Club price', quote.item_pence],
+        ['Item price', quote.item_pence],
         ['Buyer protection fee', quote.fee_pence],
         ['Tracked delivery', quote.delivery_pence],
         ['Total to pay', quote.total_pence],
@@ -846,6 +846,7 @@ function showClubFields() {
   parcelSelect.querySelector<HTMLOptionElement>('option[value="small"]')!.disabled = club;
   if (club && parcelSelect.value === 'small') parcelSelect.value = parcelForCategory(categorySelect.value);
   el('club-name').previousElementSibling!.textContent = club ? 'Club name' : 'Item name';
+  el('photo-hint').textContent = club ? 'Include the face, shaft and any wear.' : 'Show the whole item and any wear.';
 }
 categorySelect.addEventListener('change', () => {
   if (!parcelChosen) parcelSelect.value = parcelForCategory(categorySelect.value);
