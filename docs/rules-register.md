@@ -85,6 +85,7 @@ database migrations, the server, the shared validation and the tests.
 | PAY-05 | Payment is released to the seller 48 hours after delivery, unless the buyer reports a problem. The buyer can release it early. | owner, 17 November 2026 (Decisions: Hold rules) | `orders_escrow`, `order_returns` (`order_sweep`); `tests/orders.test.ts` | on server |
 | PAY-06 | If a payment arrives after the reservation ran out, the sale goes ahead if the item is still free; otherwise the money is refunded and no sale is made. | inherited | `orders_escrow`; `tests/orders.test.ts` | on server |
 | PAY-07 | If the buyer's bank disputes the charge, money still held is frozen for support to decide. If the seller has already been paid, the payout is taken back. | inherited | `orders_escrow`, `support_and_clawback`; `tests/orders.test.ts`, `tests/payments.test.ts` | on server |
+| PAY-08 | An order is claimed in the database just before its seller is paid. While it is claimed it cannot be refunded or frozen, so a seller is never paid for an order that is refunded in the same moment; once the payout is recorded, a refund takes the payout back first. A claim is given up only if the payment provider certainly did not pay, and one left by a run that died can be taken over after ten minutes. | new, 25 December 2026 (plan task 30, from the launch review) | `payout_claim`, `server/payout-claim.ts`, `server/orders.ts`; `tests/payout-claim.test.ts`, `tests/payments.test.ts` | on server |
 
 ### Orders, postage and returns (ORD)
 
