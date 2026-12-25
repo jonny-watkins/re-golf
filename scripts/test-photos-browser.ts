@@ -58,6 +58,15 @@ try {
   await page.locator('#auth-dialog').waitFor({ state: 'hidden' });
   stage = 'listing form and photo previews';
   await page.locator('[data-open-sell]').first().click();
+  // The form's wording follows the category: balls and accessories are not clubs.
+  assert.equal(await page.locator('#sell-dialog-title').textContent(), 'List an item');
+  await page.locator('#club-category').selectOption('Balls');
+  assert.equal(await page.locator('#photo-hint').textContent(), 'Show the whole item and any wear.');
+  assert.equal(await page.locator('label[for=club-name]').textContent(), 'Item name');
+  assert.equal(await page.locator('#club-loft').isVisible(), false);
+  await page.locator('#club-category').selectOption('Drivers');
+  assert.equal(await page.locator('#photo-hint').textContent(), 'Include the face, shaft and any wear.');
+  assert.equal(await page.locator('label[for=club-name]').textContent(), 'Club name');
   for (const [id, value] of Object.entries({
     'club-brand': 'Test',
     'club-name': 'Disposable photo browser test',
