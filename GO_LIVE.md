@@ -76,6 +76,7 @@ Buying is off in a new database, and the preview password is still on.
 - [ ] [J] Sign in as an administrator, open **Support**, turn buying on.
 - [ ] [J] One real purchase of a low-value item between two real people, using a real card: pay, post with tracking, confirm delivery, wait for or release the hold, and confirm the money reaches the seller's bank account. Check each email arrives.
 - [ ] [J] One real refund: buy, then refund from the Support screen, and confirm the money returns to the card.
+- [ ] [J] Invited pilot of 10 to 20 people: at least five completed orders, across more than one buyer and more than one seller, each matching Stripe's records.
 - [ ] [D] `npm run orders:reconcile` against production shows no mismatches.
 - [ ] [J]/[D] Scheduled money check: in GitHub → Settings → Environments, create `production` with secrets `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `STRIPE_SECRET_KEY` (a restricted read-only live key is enough) and `STRIPE_WEBHOOK_SECRET`. The "Money check" workflow then runs hourly and GitHub emails you if anything is wrong. Run it once by hand from the Actions tab to confirm it passes.
 - [ ] [D] Restore test: confirm a Supabase backup exists and can be restored to a scratch project.

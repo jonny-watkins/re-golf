@@ -5,8 +5,7 @@ A UK marketplace for second-hand golf equipment. Buyers pay through the site; th
 ## Where things stand
 
 - A private preview runs at https://re-golf-development.onrender.com (username `preview`; ask the project owner for the password). It uses the development database and Stripe's test mode, so no real money moves.
-- Nothing is live yet. [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) is the working list of what is done and what is left. [GO_LIVE.md](GO_LIVE.md) is the step-by-step runbook for launch day.
-- Earlier planning documents are kept for history in [docs/archive](docs/archive). They are out of date; where they disagree with the checklist, the checklist is right.
+- Nothing is live yet. [docs/plan/plan.md](docs/plan/plan.md) is the one plan: what is decided, what is left, and the questions for the owner. [docs/rules-register.md](docs/rules-register.md) lists every business rule the app enforces. [GO_LIVE.md](GO_LIVE.md) is the step-by-step runbook for launch day.
 
 ## How it is built
 
