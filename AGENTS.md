@@ -92,6 +92,7 @@ for someone who is not a developer.
 | Types and validation used by both | `shared/` |
 | Database: tables, access rules and the order and money rules, as SQL migrations (Supabase) | `supabase/migrations/`; `supabase/production-setup.sql` is built from them |
 | Payments (Stripe Connect) | `server/payments.ts`, `server/orders.ts` |
+| Content security policy: what a page may load and run. Pages carry no inline styles or scripts; styles live in `src/styles.css` | `server/security-headers.ts` |
 | Tests | `tests/*.test.ts` (run on your computer); `scripts/test-*.ts` (run against the test site) |
 | Hosting and environment settings | `render.yaml`, `render-cleanup.yaml` (Render); `.env.example` lists every setting; `server/config.ts` reads them |
 | Launch-day steps, legal review | `GO_LIVE.md`, `LEGAL_REVIEW.md` |

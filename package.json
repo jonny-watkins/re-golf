@@ -20,6 +20,7 @@
     "test:orders:browser": "tsx scripts/test-orders-browser.ts",
     "test:returns:browser": "tsx scripts/test-returns-browser.ts",
     "test:declined:browser": "tsx scripts/test-declined-card-browser.ts",
+    "test:csp:browser": "tsx scripts/test-csp-browser.ts",
     "test:listing:browser": "tsx scripts/test-listing-page-browser.ts",
     "db:status": "node scripts/db.mjs status",
     "db:plan": "node scripts/db.mjs plan",
