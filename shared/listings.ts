@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { categories, conditions, handednessOptions, shaftFlexOptions } from './listing-options.js';
+import {
+  categories,
+  conditions,
+  handednessOptions,
+  isClub,
+  shaftFlexOptions,
+  type Category,
+} from './listing-options.js';
 import { parcelSizeIds } from './parcel-sizes.js';
 
 export * from './listing-options.js';
@@ -18,11 +25,25 @@ export const listingInput = z
     // Chosen by the seller; when left out the server uses the usual parcel for the category.
     parcel_size: z.enum(parcelSizeIds).nullable().default(null),
   })
-  .strict();
+  .strict()
+  .superRefine((listing, context) => {
+    const club = isClub(listing.category);
+    for (const detail of ['handedness', 'shaft_flex', 'loft'] as const)
+      if (!club && listing[detail] !== null)
+        context.addIssue({
+          code: 'custom',
+          path: [detail],
+          message: 'Handedness, shaft flex and loft are only for clubs.',
+        });
+    if (club && listing.parcel_size === 'small')
+      context.addIssue({ code: 'custom', path: ['parcel_size'], message: 'A small box is too small for a club.' });
+  });
 
 export type ListingInput = z.infer<typeof listingInput>;
 export type ListingPhoto = { id: string; position: number };
-export type Listing = ListingInput & {
+export type Listing = Omit<ListingInput, 'category'> & {
+  /** Includes categories no longer offered, which older listings still carry. */
+  category: Category;
   id: string;
   seller_id: string;
   status: 'active' | 'archived';

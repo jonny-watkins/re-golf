@@ -56,13 +56,13 @@ export const sampleListings = [
   },
   {
     id: 6,
-    name: 'Players 4 Stand Bag',
+    name: 'Pro V1 balls, two dozen',
     brand: 'Titleist',
-    category: 'Bags & gear',
-    condition: 'Good',
-    price: 95,
+    category: 'Balls',
+    condition: 'Very good',
+    price: 30,
     location: 'Cardiff',
     tone: '#e8e4dc',
-    art: 'bag',
+    art: 'ball',
   },
 ];

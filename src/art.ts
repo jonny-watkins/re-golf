@@ -10,12 +10,17 @@ export const artSvg = (type: string) => {
     wedge:
       '<path d="M162 215c16-17 44-16 61-1l-7 24c-19 6-37 3-53-8l-1-15Z" fill="#b9c3b9" stroke="#34483a" stroke-width="3"/><path d="m169 218 46 8m-43-1 41 8" stroke="#718174" stroke-width="2"/>',
     wood: '<path d="M153 222c10-25 43-34 69-19 12 7 11 25-2 32-22 12-53 9-67-13Z" fill="#315540" stroke="#bbd0ac" stroke-width="3"/><path d="M171 216c16-7 32-6 44 1" stroke="#8ba57d" stroke-width="3" stroke-linecap="round"/>',
+    // Three golf balls.
+    ball: '<circle cx="132" cy="206" r="26" fill="#f4f6ee" stroke="#34483a" stroke-width="3"/><circle cx="184" cy="206" r="26" fill="#f4f6ee" stroke="#34483a" stroke-width="3"/><circle cx="158" cy="162" r="26" fill="#f4f6ee" stroke="#34483a" stroke-width="3"/><path d="M124 200h1m12 2h1m-9 10h1m46-12h1m12 2h1m-9 10h1m-35-58h1m12 2h1m-9 10h1" stroke="#91a984" stroke-width="4" stroke-linecap="round"/>',
+    // A club headcover.
+    cover:
+      '<path d="M128 228c-8-44 2-104 30-112 28 8 38 68 30 112Z" fill="#315540" stroke="#d0dbc7" stroke-width="4"/><path d="M132 198h52m-49-30h46" stroke="#bed0ae" stroke-width="4"/><circle cx="158" cy="104" r="13" fill="#d8e79f" stroke="#34483a" stroke-width="3"/>',
     bag: '<path d="m153 92 48 0 10 138c-16 14-45 14-61 0l3-138Z" fill="#315540" stroke="#d0dbc7" stroke-width="4"/><path d="M155 105h47m-51 93h62M169 93V76h18v17" stroke="#bed0ae" stroke-width="4"/><path d="M166 122v51m15-51v51m15-51v51" stroke="#91a984" stroke-width="3"/>',
   };
   return (
     '<svg viewBox="0 0 300 270" fill="none" aria-hidden="true">' +
     '<ellipse cx="157" cy="238" rx="72" ry="12" fill="rgba(35,55,39,.1)"/>' +
-    (type === 'bag' ? heads.bag : shaft + heads[type]) +
+    (['bag', 'ball', 'cover'].includes(type) ? heads[type] : shaft + heads[type]) +
     (type === 'driver' || type === 'wood' ? '<circle cx="107" cy="42" r="10" fill="#d8e79f"/>' : '') +
     '</svg>'
   );
