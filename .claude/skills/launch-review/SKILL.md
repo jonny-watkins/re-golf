@@ -48,6 +48,8 @@ These are what CI runs. A failure here blocks everything else; find the cause be
      payout, problem and refund, returns, support decisions.
    - `npm run test:orders:browser` — a real browser lists an item and buys it with Stripe's test card.
    - `npm run test:declined:browser` — a declined card on Stripe's page, then a second card that works.
+   - `npm run test:a11y:browser -- https://re-golf-development.onrender.com` — accessibility rules, keyboard-only use and a slow connection.
+   - `npm run test:csp:browser -- https://re-golf-development.onrender.com` — the content security policy refuses nothing the pages need.
    - `npm run test:returns:browser` — the return flow as buyer and seller, with photos.
    - `npm run test:listing:browser` — listing pages, sharing, link previews.
    - `npx tsx scripts/test-social-live.ts`, `npx tsx scripts/test-photos-live.ts`,

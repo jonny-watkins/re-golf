@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import express from 'express';
 import helmet from 'helmet';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,6 +6,7 @@ import { listingPages } from './pages.js';
 import { createApp } from './app.js';
 import { readConfig } from './config.js';
 import { contentSecurityPolicy } from './security-headers.js';
+import { builtSiteFiles } from './static-files.js';
 
 const config = readConfig(process.env);
 const app = createApp(config);
@@ -16,10 +16,11 @@ if (built) {
     // Only the directives listed in security-headers.ts: none of helmet's looser defaults are added.
     helmet.contentSecurityPolicy({ useDefaults: false, directives: contentSecurityPolicy(config) }),
   );
+  // The site's files, compressed and kept by the browser. First, so the listing pages are compressed too.
+  app.use(builtSiteFiles(resolve('dist/client')));
   // Listing pages are the app page with the listing's own title and link preview.
   const page = readFileSync(resolve('dist/client/index.html'), 'utf8');
   listingPages(app, app.publicClient, config.origin, () => page);
-  app.use(express.static(resolve('dist/client')));
 } else {
   const { createServer } = await import('vite');
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'spa' });

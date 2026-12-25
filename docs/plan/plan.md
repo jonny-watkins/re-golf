@@ -22,7 +22,7 @@ This is the **only current plan** for the golf club marketplace.
 
 ## Next task
 
-Task 19.
+Task 15, once the owner has given the inbox address it needs. Until then no task is ready to start: see "For the owner to do" and "Questions for the business".
 
 ## Goals
 
@@ -74,7 +74,7 @@ it and say when.
 | 16 | Bring the development database under the migration tool: run `npm run db:baseline` once and confirm `npm run db:status`. The commands have not yet been run against a real database. | O5 | todo | |
 | 17 | Tighten the site's content security policy (the browser rule for what the page may load) before the live site opens. | – | done | 25 December 2026. The policy now refuses everything not named: no inline styles or scripts, nothing from other websites, no framing. Checked in a browser on a local copy of the built site (`npm run test:csp:browser`): five pages, nothing refused. Not yet checked on the test site, which is deployed by hand: after the next deploy, run `npm run test:csp:browser -- https://re-golf-development.onrender.com` and the other browser checks, which cover the signed-in screens. |
 | 18 | Error monitoring: a service that records server errors and alerts the owner. Needs an account from the owner when the task starts. | – | todo | |
-| 19 | Accessibility check (keyboard only, screen reader, colour contrast) and a slow-connection check, with fixes. | – | todo | |
+| 19 | Accessibility check (keyboard only, screen reader, colour contrast) and a slow-connection check, with fixes. | – | done | 25 December 2026. New check, `npm run test:a11y:browser`: automated accessibility rules (WCAG 2.1 A and AA) on 14 screens, every window opened, tabbed through and closed from the keyboard, and a visit on a slow mobile connection. Fixed what it found: faint grey text darkened, a clear focus mark on everything the Tab key reaches, a "Skip to the listings" link, two labelling faults, and the site is now sent compressed and kept by the browser (first visit on a slow connection: 335 kB and 8 seconds before, 97 kB and 3.5 seconds after). Run on a local copy of the built site, not yet on the test site. Not done: nobody has listened to the site with a real screen reader, and the screens that need an order or a support login (paying, returns, support) were not covered: see Follow-ups. |
 
 ## For the owner to do
 
@@ -134,3 +134,5 @@ Carried over from the launch checklist of 17 November 2026:
 - A buyer or seller who queries the database directly can read Stripe's reference numbers on their own orders. They are not secrets, but could be hidden.
 - Check that a reserved or sold item's main photo still shows to its buyer and seller on the Orders screen; the old checklist raised it and later said orders show the photo.
 - A buyer who comes back from a payment that was not completed sees the prompts for sellers ("Set up payouts", "Add sending address") above their own purchase on the Orders screen. Consider showing the purchase first (seen in task 14, 25 December 2026).
+- Listen to the whole site with a real screen reader (NVDA on Windows, VoiceOver on an iPhone). Task 19's check proves the names and labels a screen reader needs are there, not that the site is comfortable to use with one.
+- Extend `npm run test:a11y:browser` to the screens it does not reach: an order being paid, sent and returned, and the support screens.
