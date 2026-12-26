@@ -73,9 +73,9 @@ test('database: an order being paid to its seller cannot be refunded or frozen u
     assert.equal(await funds(order), 'release_due');
     await server('select public.order_system($1,$2,$3,null) as r', ['released', order, 'tr_1']);
     assert.equal(await funds(order), 'released');
-    // Once paid, a refund goes the proper way: the payout is taken back first.
-    await stop(order);
-    assert.equal(await funds(order), 'reversal_due');
+    // Once paid, the sale is final (rule PAY-10): support cannot take the payout back.
+    await assert.rejects(stop(order), /sale is final/);
+    assert.equal(await funds(order), 'released');
 
     // 2. Claimed, but the payment provider refused outright: the claim is given up and support can act.
     order = await due();

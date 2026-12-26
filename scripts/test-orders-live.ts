@@ -549,7 +549,7 @@ try {
         );
       }
 
-      // Refund after the seller has been paid: the payout is taken back from the seller, then the buyer is refunded.
+      // After the seller has been paid the sale is final: support cannot refund it (rule PAY-10).
       const sellerAccount = await stripe.v2.core.accounts.create({
         contact_email: seller.email,
         display_name: 'API test seller',
@@ -589,29 +589,29 @@ try {
       await until(async () => (await settleOrders(admin, payments), (await dbOrder(order.id)).funds === 'released'));
       const transferRef = (await dbOrder(order.id)).transfer_ref;
       assert.equal((await stripe.transfers.retrieve(transferRef)).amount, 3595);
+      // Rule PAY-10: once the seller has been paid the sale is final, and support cannot refund it.
       const clawed = await support(boss, `/api/admin/orders/${order.id}/resolve`, {
         decision: 'refund',
         note: 'Automated test: refund after payout',
       });
       assert.deepEqual(
-        [clawed.status, clawed.data.order?.status, clawed.data.order?.funds],
-        [200, 'cancelled', 'refunded'],
+        [clawed.status, clawed.data.error],
+        [409, 'The seller has been paid for this order, so the sale is final and it cannot be refunded.'],
         JSON.stringify(clawed.data),
       );
+      const kept = await dbOrder(order.id);
+      assert.deepEqual([kept.status, kept.funds], ['completed', 'released']);
       const transfer = await stripe.transfers.retrieve(transferRef);
-      assert.deepEqual([transfer.amount_reversed, transfer.reversed], [3595, true]);
-      assert.deepEqual(
-        (await stripe.refunds.list({ payment_intent: paidOut.intent })).data.map(refund => refund.amount),
-        [order.total_pence],
-      );
+      assert.deepEqual([transfer.amount_reversed, transfer.reversed], [0, false]);
+      assert.deepEqual((await stripe.refunds.list({ payment_intent: paidOut.intent })).data, []);
       const trail = (await admin.from('order_events').select('action').eq('order_id', order.id).order('id')).data!.map(
         event => event.action,
       );
-      assert.deepEqual(trail.slice(-4), ['released', 'clawback_started', 'payout_reversed', 'refunded']);
+      assert.equal(trail.at(-1), 'released');
       const audit = (await admin.from('admin_actions').select('action').eq('admin_id', boss.id).order('id')).data!.map(
         row => row.action,
       );
-      assert.deepEqual(audit, ['order_refund', 'listing_takedown', 'checkout_off', 'checkout_on', 'order_refund']);
+      assert.deepEqual(audit, ['order_refund', 'listing_takedown', 'checkout_off', 'checkout_on']);
       const pricing = (await api(null, '/api/config')).data.pricing;
       assert.deepEqual(
         pricing && [pricing.feeFixedPence, pricing.feeBps, pricing.deliveryPence, pricing.checkoutOpen],

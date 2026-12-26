@@ -87,7 +87,7 @@ export async function checkOpenDisputes(admin: SupabaseClient, payments: Pick<Pa
 /** The database's own words when it refuses a support decision because of a card dispute or a payout under way. */
 export function disputeRefusal(error: { code?: string; message?: string } | null) {
   const message = error?.code === '23514' ? error.message || '' : '';
-  return /^(The buyer's bank|This order is not waiting for a decision after a card dispute|This order is being paid to the seller)/.test(
+  return /^(The buyer's bank|This order is not waiting for a decision after a card dispute|This order is being paid to the seller|The seller has been paid for this order)/.test(
     message,
   )
     ? message

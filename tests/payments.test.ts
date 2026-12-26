@@ -610,6 +610,18 @@ test('support routes are invisible to non-administrators and audited for adminis
       404,
       'already taken down',
     );
+    // Rule: PAY-10 (docs/rules-register.md): once the seller has been paid, support cannot refund the order.
+    Object.assign(tables.orders[0], { status: 'completed', funds: 'released' });
+    admin.calls.length = 0;
+    const final = await call('boss', `/api/admin/orders/${order}/resolve`, {
+      decision: 'refund',
+      note: 'Buyer asked late',
+    });
+    assert.deepEqual(
+      [final.status, final.data.error],
+      [409, 'The seller has been paid for this order, so the sale is final and it cannot be refunded.'],
+    );
+    assert.deepEqual(admin.calls, [], 'nothing is changed or recorded');
   } finally {
     server.close();
   }

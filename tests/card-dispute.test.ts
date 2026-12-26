@@ -159,17 +159,21 @@ test("database: a card dispute ends by the bank's decision, and nothing is paid 
     await clawback('reversed', order, 'trr_4');
     assert.equal(await state(order), 'cancelled refunded lost');
 
-    // 8. Support had started a refund after payout, then the bank opened a dispute: the buyer is not
-    //    refunded by Relofted as well while the bank holds the money.
+    // 8. An order from before rule PAY-10, on which support had started a refund after payout, then the
+    //    bank opened a dispute: the buyer is not refunded by Relofted as well while the bank holds the money.
     order = await paidOut();
-    await clawback('start', order, 'support', true);
+    await clawback('start', order, 'dp_1');
+    await db.exec('reset role');
+    await db.query('update public.orders set refund_after_reversal = true where id = $1', [order]);
     await system('chargeback', order, 'dp_1', 'evt_' + randomUUID());
     await clawback('reversed', order, 'trr_5');
     assert.equal(await state(order), 'disputed reversed open');
 
-    // 9. Without a dispute, a support refund after payout still goes through as before.
+    // 9. Without a dispute, a refund after payout that support started before rule PAY-10 still goes through.
     order = await paidOut();
-    await clawback('start', order, 'support', true);
+    await clawback('start', order, 'dp_1');
+    await db.exec('reset role');
+    await db.query('update public.orders set refund_after_reversal = true where id = $1', [order]);
     await clawback('reversed', order, 'trr_6');
     assert.equal(await state(order), 'cancelled refund_due ');
 

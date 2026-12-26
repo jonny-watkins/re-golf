@@ -249,14 +249,12 @@ export function setupAdmin(
         decide('release', `Pay ${money(order.item_pence + order.delivery_pence)} to the seller for "${order.title}"?`),
         true,
       );
-    if (!bankDeciding && (['held', 'release_due', 'released'].includes(order.funds) || wonAfterPayout)) {
+    // Once the seller has been paid the sale is final (rule PAY-10), so no refund is offered.
+    if (!bankDeciding && (['held', 'release_due'].includes(order.funds) || wonAfterPayout)) {
       button(
         actions,
         'Refund buyer',
-        decide(
-          'refund',
-          `Refund ${money(order.total_pence)} to the buyer for "${order.title}"?${order.funds === 'released' ? ' The seller has been paid, so their payout will be taken back first.' : ''}`,
-        ),
+        decide('refund', `Refund ${money(order.total_pence)} to the buyer for "${order.title}"?`),
       );
     }
   }
