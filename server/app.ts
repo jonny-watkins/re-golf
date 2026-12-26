@@ -13,6 +13,7 @@ import { listingSaveError } from './listing-errors.js';
 import { reportError } from './error-monitor.js';
 import { oneAtATime } from './one-at-a-time.js';
 import { forwardedCount } from './proxy-check.js';
+import { requestsPerMinute } from './request-limit.js';
 import { orderRoutes, paymentWebhook, settleOrders } from './orders.js';
 import { stripePayments, type Payments } from './payments.js';
 import { adminRoutes } from './admin.js';
@@ -131,7 +132,7 @@ export function createApp(
     '/api',
     rateLimit({
       windowMs: 60_000,
-      limit: 120,
+      limit: requestsPerMinute,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
       skip: req => req.path === '/health' || req.path === '/stripe/webhook',

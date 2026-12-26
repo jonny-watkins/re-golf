@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createApp } from '../server/app';
 import { readConfig } from '../server/config';
+import { requestsPerMinute } from '../server/request-limit';
 import { listingInput } from '../shared/listings';
 import { searchFilters } from '../server/search';
 
@@ -69,9 +70,12 @@ test('proxy-aware API keeps separate client rate-limit buckets', async () => {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     // Forged leftmost IPs must not bypass the closest trusted hop's client address.
-    for (let n = 0; n < 120; n++) {
+    // The limit is wide enough for several people sharing one address (a home, an office, a golf
+    // club's wifi): two people working through a return quickly make about 120 requests a minute.
+    assert.equal(requestsPerMinute, 300);
+    for (let n = 0; n < requestsPerMinute; n++) {
       const response = await fetch(`${url}/api/config`, {
-        headers: { 'X-Forwarded-For': `198.51.100.${n}, 203.0.113.1` },
+        headers: { 'X-Forwarded-For': `198.51.100.${n % 250}, 203.0.113.1` },
       });
       assert.equal(response.status, 200);
       await response.text();
