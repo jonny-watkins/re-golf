@@ -18,6 +18,7 @@
     "platform:report": "tsx scripts/platform-report.ts",
     "test:orders:live": "tsx scripts/test-orders-live.ts",
     "test:dispute:live": "tsx scripts/test-dispute-live.ts",
+    "test:proxy:live": "tsx scripts/test-proxy-live.ts",
     "test:orders:browser": "tsx scripts/test-orders-browser.ts",
     "test:returns:browser": "tsx scripts/test-returns-browser.ts",
     "test:declined:browser": "tsx scripts/test-declined-card-browser.ts",

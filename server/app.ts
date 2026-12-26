@@ -12,6 +12,7 @@ import { HttpError } from './errors.js';
 import { listingSaveError } from './listing-errors.js';
 import { reportError } from './error-monitor.js';
 import { oneAtATime } from './one-at-a-time.js';
+import { forwardedCount } from './proxy-check.js';
 import { orderRoutes, paymentWebhook, settleOrders } from './orders.js';
 import { stripePayments, type Payments } from './payments.js';
 import { adminRoutes } from './admin.js';
@@ -263,6 +264,10 @@ export function createApp(
     });
   });
   app.get('/api/health', (_req, res) => res.json({ status: 'ok', configured }));
+  // For checking TRUST_PROXY_HOPS against the proxies really in front of the site. Says nothing about the visitor.
+  app.get('/api/health/proxy', (req, res) =>
+    res.json({ trusted: config.trustProxyHops, forwarded: forwardedCount(req.headers['x-forwarded-for']) }),
+  );
   app.use('/api', (_req, res, next) => {
     if (!configured) {
       res
