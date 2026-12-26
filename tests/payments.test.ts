@@ -199,6 +199,25 @@ test('Stripe webhooks are accepted only with a valid signature and map to order 
     ),
     { id: 'evt_4', type: 'chargeback', paymentRef: 'pi_1', disputeRef: 'dp_1' },
   );
+  // The bank's decision on a dispute (rule PAY-09). One that is still open is not a decision.
+  const closed = (status: string) =>
+    payments.parseEvent(
+      ...sign({
+        id: 'evt_6',
+        object: 'event',
+        type: 'charge.dispute.closed',
+        data: { object: { id: 'dp_1', payment_intent: 'pi_1', status } },
+      }),
+    );
+  assert.deepEqual(closed('lost'), {
+    id: 'evt_6',
+    type: 'chargeback_closed',
+    paymentRef: 'pi_1',
+    disputeRef: 'dp_1',
+    outcome: 'lost',
+  });
+  assert.equal((closed('won') as { outcome?: string }).outcome, 'won');
+  assert.equal(closed('under_review').type, 'ignored');
   assert.equal(
     payments.parseEvent(...sign({ id: 'evt_5', object: 'event', type: 'customer.created', data: { object: {} } })).type,
     'ignored',

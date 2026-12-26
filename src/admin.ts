@@ -16,6 +16,8 @@ type Order = {
   return_tracking?: string | null;
   return_posted_at?: string | null;
   return_escalated_at?: string | null;
+  /** Where a card dispute stands: the bank is deciding, or found for Relofted (won) or for the buyer (lost). */
+  dispute_outcome?: 'open' | 'won' | 'lost' | null;
 };
 type Report = {
   id: string;
@@ -207,8 +209,32 @@ export function setupAdmin(
         steps.push(`Seller asked for the item back; the buyer has until ${when(order.return_by)} to post it.`);
       add(row, 'p', steps.join(' '));
     }
+    if (order.dispute_outcome === 'open')
+      add(
+        row,
+        'p',
+        "Card dispute: the buyer's bank is deciding. Nothing can be paid or refunded until it does. Send your evidence in the Stripe dashboard.",
+      );
+    else if (order.dispute_outcome === 'won' && order.status === 'disputed')
+      add(
+        row,
+        'p',
+        order.funds === 'reversal_due'
+          ? "Card dispute: the bank found for Relofted. The seller's payout is still being taken back; decide once it is."
+          : 'Card dispute: the bank found for Relofted and returned the payment. Decide whether to pay the seller or refund the buyer.',
+      );
+    else if (order.dispute_outcome === 'lost')
+      add(
+        row,
+        'p',
+        order.status === 'disputed'
+          ? "Card dispute: the bank found for the buyer. The seller's payout is being taken back, then the order closes."
+          : 'Card dispute: the bank found for the buyer and kept the payment. The order is closed; Relofted paid nothing more.',
+      );
     const actions = add(row, 'div', '', 'order-actions');
     button(actions, 'View details', () => showDetail(row, order));
+    const bankDeciding = order.dispute_outcome === 'open';
+    const wonAfterPayout = order.dispute_outcome === 'won' && order.funds === 'reversed';
     const decide = (decision: 'release' | 'refund', question: string) => async () => {
       const note = reason(question);
       if (!note) return;
@@ -216,14 +242,14 @@ export function setupAdmin(
       status(decision === 'release' ? 'Released to the seller.' : 'Refund started for the buyer.');
       await load();
     };
-    if (order.status === 'disputed' && order.funds === 'held')
+    if (!bankDeciding && ((order.status === 'disputed' && order.funds === 'held') || wonAfterPayout))
       button(
         actions,
         'Release to seller',
         decide('release', `Pay ${money(order.item_pence + order.delivery_pence)} to the seller for "${order.title}"?`),
         true,
       );
-    if (['held', 'release_due', 'released'].includes(order.funds)) {
+    if (!bankDeciding && (['held', 'release_due', 'released'].includes(order.funds) || wonAfterPayout)) {
       button(
         actions,
         'Refund buyer',

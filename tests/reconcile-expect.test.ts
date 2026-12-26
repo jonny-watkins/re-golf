@@ -5,7 +5,7 @@ import { expectedMoney } from '../server/reconcile-expect';
 // £100 item, £5.95 delivery, £5.70 buyer fee.
 const order = { total_pence: 11165, item_pence: 10000, delivery_pence: 595 };
 
-// Rules: FEE-05, FEE-06 (docs/rules-register.md)
+// Rules: FEE-05, FEE-06, PAY-09 (docs/rules-register.md)
 test('the money check expects from Stripe what the order rules say was paid and refunded', () => {
   assert.deepEqual(expectedMoney({ ...order, funds: 'held' }), { refunded: 0, transferred: 0 });
   // The seller gets the item price and the delivery charge; the fee stays with Relofted.
@@ -19,6 +19,16 @@ test('the money check expects from Stripe what the order rules say was paid and 
   assert.deepEqual(expectedMoney({ ...partial, funds: 'reversed' }), { refunded: 2114, transferred: 0 });
   // Nothing is over-paid: refund plus payout never exceeds what the buyer paid.
   assert.ok(2114 + 8595 <= order.total_pence);
+  // A card dispute the bank decided for the buyer (rule PAY-09): the bank took the money, so Stripe shows
+  // no refund by Relofted and nothing left with the seller. One decided for Relofted changes nothing.
+  assert.deepEqual(expectedMoney({ ...order, funds: 'refunded', dispute_outcome: 'lost' }), {
+    refunded: 0,
+    transferred: 0,
+  });
+  assert.deepEqual(expectedMoney({ ...order, funds: 'released', dispute_outcome: 'won' }), {
+    refunded: 0,
+    transferred: 10595,
+  });
   // Money still on its way has no settled answer yet.
   for (const funds of ['release_due', 'refund_due', 'reversal_due', 'none'])
     assert.equal(expectedMoney({ ...order, funds }), null, funds);
