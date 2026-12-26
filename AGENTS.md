@@ -138,7 +138,8 @@ for someone who is not a developer.
   a whole order, refund and return), `npm run test:orders:browser` (a real
   purchase in a browser), `npm run test:declined:browser` (a declined card,
   then a second card that works), `npm run test:returns:browser` (a return, as
-  buyer and seller) and `npm run test:listing:browser` (a listing's own page).
+  buyer and seller), `npm run test:dispute:live` (a card dispute the bank
+  decides each way; about fifteen minutes) and `npm run test:listing:browser` (a listing's own page).
   They create and delete their own test data, and refuse to run against
   anything but the development database and Stripe test keys
   (`scripts/dev-guard.ts`): never weaken that. The skill `launch-review` runs
