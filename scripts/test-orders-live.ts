@@ -14,6 +14,7 @@ import { readConfig } from '../server/config.js';
 import { assertDevelopmentOnly } from './dev-guard.js';
 import { settleOrders } from '../server/orders.js';
 import { sendcloudClient } from '../server/sendcloud.js';
+import { parcelProgress } from '../server/parcel-tracking.js';
 import { stripePayments } from '../server/payments.js';
 import { createApp } from '../server/app.js';
 import { once } from 'node:events';
@@ -776,7 +777,7 @@ try {
     console.log('SKIP postage label: needs the Sendcloud keys and 20261226160000_postage_labels.sql');
   else
     await check(
-      'Relofted buys the label, the seller prints it and posts, and is paid the item price only (ORD-17, ORD-18, FEE-09)',
+      'Relofted buys the label, the seller prints it and posts, and is paid the item price only (ORD-17, ORD-18, ORD-19, FEE-09)',
       async () => {
         assert.equal(config.sendcloud!.testLabels, true, 'this check must never buy a real label');
         const sendcloud = sendcloudClient(config.sendcloud!);
@@ -818,9 +819,18 @@ try {
           const labelled = await dbOrder(id);
           assert.ok(labelled.label_parcel && labelled.label_shipment && labelled.label_at, 'the label is on the order');
           assert.ok(labelled.label_tracking.length >= 6, 'with a tracking number');
+          // Sendcloud's real tracking answer for a label nobody has handed over moves nothing (ORD-19):
+          // the order stays "paid" through the runs below. A test label never travels, so a real
+          // carrier scan is not proved here.
+          const journey = await sendcloud.tracking(labelled.label_tracking.split(/\s+/).pop());
+          assert.ok(Array.isArray(journey), 'tracking answered');
+          assert.equal(parcelProgress(journey), null, JSON.stringify(journey));
           // A second run buys nothing more for it.
           await settleOrders(admin, payments, sendcloud);
-          assert.equal((await dbOrder(id)).label_parcel, labelled.label_parcel);
+          assert.deepEqual(
+            [(await dbOrder(id)).label_parcel, (await dbOrder(id)).status],
+            [labelled.label_parcel, 'paid'],
+          );
           // The seller downloads a PDF; the buyer cannot.
           const pdf = await call(seller, `/api/orders/${id}/label`);
           assert.equal(pdf.status, 200);
