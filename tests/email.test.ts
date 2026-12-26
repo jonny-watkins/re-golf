@@ -105,7 +105,18 @@ test('the queue sends once, drops stale or unsendable emails, and gives up on re
     // Automated checks sign up with reserved example addresses, which must never be emailed.
     robot: 'orders-test-1234@example.com',
   };
+  const claims: unknown[] = [];
+  let claimError: { code: string } | null = null;
   const admin = {
+    // The database hands over the unsent emails and marks each as taken, in one step.
+    rpc: async (name: string, args: unknown) => {
+      claims.push([name, args]);
+      if (claimError) return { data: null, error: claimError };
+      const taken = rows.filter(row => !row.sent_at && !row.claimed_at);
+      for (const row of taken) row.claimed_at = now;
+      // Not promised in any order: the server sorts them.
+      return { data: [...taken].reverse(), error: null };
+    },
     from: (table: string) => {
       // The sender of a new message is looked up by name; here the conversation is not found, so no name is added.
       if (table !== 'email_outbox') {
@@ -163,6 +174,17 @@ test('the queue sends once, drops stale or unsendable emails, and gives up on re
   for (const address of ['a@gmail.com', 'a@relofted.co.uk', 'example.com@outlook.com', 'a@contest.co.uk'])
     assert.equal(undeliverable(address), false, address);
   assert.equal(rows[3].attempts, 1);
+  // Taken through the database's claim, oldest first, so two runs can never send the same email.
+  assert.deepEqual(claims, [['email_claim', { p_limit: 50 }]]);
+  assert.equal(sent.length, 1);
+  // The email that failed was handed back, so the next run tries it again; it is not sent twice.
+  assert.equal(rows[3].claimed_at, null);
+  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 0, dropped: 0, failed: 1 });
+  assert.equal(rows[3].attempts, 2);
+  // A database without the claim (the migration not yet applied) still sends, the old way.
+  claimError = { code: 'PGRST202' };
+  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 0, dropped: 0, failed: 1 });
+  assert.equal(rows[3].attempts, 3);
   // Running again sends nothing twice; only the retry is attempted.
   assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 0, dropped: 0, failed: 1 });
   assert.equal(sent.length, 1);
