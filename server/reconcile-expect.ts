@@ -7,6 +7,8 @@ export type SettledOrder = {
   /** Set when the buyer accepted a partial refund: the part of the item price given back, and the whole amount refunded. */
   partial_item_pence?: number | null;
   partial_refund_pence?: number | null;
+  /** Set when Relofted bought the postage label: the seller is then not paid the postage. */
+  label_parcel?: number | null;
   /** 'lost' when the buyer's bank took the payment back after a card dispute. */
   dispute_outcome?: string | null;
   /** The payment provider's reference for a full refund ("re_..."); after a lost dispute, the dispute's instead. */
@@ -19,7 +21,8 @@ export type SettledOrder = {
  */
 export function expectedMoney(order: SettledOrder): { refunded: number; transferred: number } | null {
   const partRefund = order.partial_refund_pence ?? 0;
-  const sellerShare = order.item_pence + order.delivery_pence - (order.partial_item_pence ?? 0);
+  const sellerShare =
+    order.item_pence + (order.label_parcel ? 0 : order.delivery_pence) - (order.partial_item_pence ?? 0);
   switch (order.funds) {
     case 'held':
       return { refunded: 0, transferred: 0 };

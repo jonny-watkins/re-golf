@@ -51,7 +51,9 @@ const read = (select: string) =>
 // An accepted partial refund changes what Stripe should show. Its columns arrive with a later migration.
 const partial = ',partial_item_pence,partial_refund_pence';
 // So does the bank's decision on a card dispute; its column arrives later still.
-let found = await read(columns + partial + ',dispute_outcome,refund_ref');
+// And so does a postage label bought by Relofted: the seller is then not paid the postage.
+let found = await read(columns + partial + ',dispute_outcome,refund_ref,label_parcel');
+if (found.error && missing(found.error)) found = await read(columns + partial + ',dispute_outcome,refund_ref');
 if (found.error && missing(found.error)) found = await read(columns + partial);
 if (found.error && missing(found.error)) found = await read(columns);
 const { data, error } = found;

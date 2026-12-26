@@ -39,7 +39,7 @@ export function createApp(
   storageOverride?: SupabaseClient,
   paymentsOverride?: Payments,
   emailOverride?: EmailSender,
-  sendcloudOverride?: Pick<Sendcloud, 'options'>,
+  sendcloudOverride?: Partial<Sendcloud>,
 ) {
   const app = express();
   const jobs: BackgroundJobs = {};
@@ -125,10 +125,15 @@ export function createApp(
         : null)
     : null;
   // Before the rate limiter and JSON parser: provider retries must not be throttled, and the signature covers the raw body.
+  // Postage prices and labels, when the Sendcloud keys are set.
+  const sendcloud = (sendcloudOverride ||
+    (config.sendcloud ? sendcloudClient(config.sendcloud) : null)) as Sendcloud | null;
   if (payments && storageAdmin) {
     paymentWebhook(app, storageAdmin, payments);
     // Never two at once: the timer and a support decision can both ask for a run.
-    jobs.settleOrders = oneAtATime(() => settleOrders(storageAdmin, payments));
+    jobs.settleOrders = oneAtATime(() =>
+      settleOrders(storageAdmin, payments, sendcloud?.createLabel ? sendcloud : null),
+    );
   }
   app.use(
     '/api',
@@ -550,15 +555,7 @@ export function createApp(
   socialRoutes(app, authenticated, columns, storageAdmin);
   complianceRoutes(app, authenticated);
   shippingRoutes(app, authenticated);
-  if (payments && storageAdmin)
-    orderRoutes(
-      app,
-      authenticated,
-      storageAdmin,
-      payments,
-      config.origin,
-      sendcloudOverride || (config.sendcloud ? sendcloudClient(config.sendcloud) : null),
-    );
+  if (payments && storageAdmin) orderRoutes(app, authenticated, storageAdmin, payments, config.origin, sendcloud);
   if (storageAdmin) {
     accountRoutes(app, authenticated, storageAdmin, payments);
     const sender = emailOverride || (config.emailApiKey ? resendSender(config.emailApiKey, config.emailFrom) : null);
