@@ -30,7 +30,11 @@ test('database: the time of the confirmation is kept on the listing, and older l
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema public,auth to anon,authenticated,service_role; grant execute on function auth.uid() to anon,authenticated,service_role;`);
     const folder = new URL('../supabase/migrations/', import.meta.url);
-    const files = (await readdir(folder)).filter(name => !/listing_photos|harden_function/.test(name)).sort();
+    // Up to, not including, the later change that makes the confirmation a rule of the database
+    // (tests/listing-confirmations.test.ts): this test is about the column arriving.
+    const files = (await readdir(folder))
+      .filter(name => !/listing_photos|harden_function|listing_confirmations/.test(name))
+      .sort();
     const change = files.findIndex(name => /listing_declaration/.test(name));
     assert.ok(change > 0, 'the migration exists');
     for (const file of files.slice(0, change)) await db.exec(await readFile(new URL(file, folder), 'utf8'));

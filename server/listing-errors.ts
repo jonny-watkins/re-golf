@@ -8,6 +8,9 @@ import { HttpError } from './errors.js';
 export function listingSaveError(error: { code?: string; message?: string }, fallback: string) {
   const message = error.message || '';
   if (error.code === '23514' && /can no longer be listed/.test(message)) return new HttpError(409, message);
+  // The database's own check of the seller's two confirmations (rules LIST-09 and LIST-11).
+  if (error.code === '23514' && /^Confirm that (you are selling|the item is genuine)/.test(message))
+    return new HttpError(409, message);
   if (error.code === '23514' && /listings_(category|parcel_size)_check/.test(message))
     return new HttpError(
       409,
