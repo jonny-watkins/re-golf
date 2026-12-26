@@ -33,7 +33,9 @@ test('Render uses the public origin and interface and fails closed without confi
   assert.equal(config.host, '0.0.0.0');
   assert.equal(config.origin, env.RENDER_EXTERNAL_URL);
   assert.equal(config.port, 10000);
-  assert.equal(config.trustProxyHops, 1);
+  // Render's own count of proxies, unless the setting says otherwise.
+  assert.equal(config.trustProxyHops, 3);
+  assert.equal(readConfig({ ...env, TRUST_PROXY_HOPS: '2' }).trustProxyHops, 2);
   assert.throws(() => readConfig({ ...env, PREVIEW_ACCESS_PASSWORD: '' }), /PREVIEW_ACCESS_PASSWORD/);
   // Opening the site to the public is a deliberate setting, never the result of a missing password.
   const open = readConfig({ ...env, PREVIEW_ACCESS_PASSWORD: '', SITE_PUBLIC: 'true' });

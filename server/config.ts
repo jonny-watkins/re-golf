@@ -70,7 +70,8 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     throw new Error('Render requires a public HTTPS APP_ORIGIN or RENDER_EXTERNAL_URL.');
   }
   const host = onRender ? '0.0.0.0' : '127.0.0.1';
-  const trustProxyHops = Number(env.TRUST_PROXY_HOPS || (onRender ? 1 : 0));
+  // Render puts three proxies in front of a service (measured on the test site with `npm run test:proxy:live`).
+  const trustProxyHops = Number(env.TRUST_PROXY_HOPS || (onRender ? 3 : 0));
   if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) {
     throw new Error('TRUST_PROXY_HOPS must be an integer from 0 to 5.');
   }
