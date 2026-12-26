@@ -10,7 +10,7 @@ import { checkOpenDisputes, closeDispute, type DisputeOutcome } from './card-dis
 import { claimRelease, definitelyNotPaid, unclaimRelease } from './payout-claim.js';
 import { normalisePhoto } from './images.js';
 import { maxPhotoBytes } from '../shared/listings.js';
-import { postageOptions } from './postage.js';
+import { chosenPostage, postageOptions } from './postage.js';
 import type { Sendcloud } from './sendcloud.js';
 
 type Authenticate = (req: Request) => Promise<{ db: SupabaseClient; user: User }>;
@@ -18,6 +18,7 @@ const orderColumns =
   'id,listing_id,buyer_id,seller_id,title,item_pence,fee_pence,delivery_pence,total_pence,status,funds,expires_at,paid_at,dispatch_by,dispatched_at,tracking,delivered_at,release_at,completed_at,issue,created_at';
 const returnColumns = ',return_address,return_by,return_tracking,return_posted_at,return_escalated_at';
 const partialColumns = ',partial_offer_pence,partial_item_pence,partial_refund_pence,return_label_at';
+const postageColumns = ',postage_name';
 // Settling a reported problem: these go to order_return, the rest to order_action.
 const returnActions = [
   'withdraw',
@@ -349,7 +350,8 @@ export function orderRoutes(
     const list = (columns: string) =>
       db.from('orders').select(columns).order('created_at', { ascending: false }).limit(50);
     // Columns from later migrations; until they are applied, orders load without them.
-    let found = await list(orderColumns + returnColumns + partialColumns);
+    let found = await list(orderColumns + returnColumns + partialColumns + postageColumns);
+    if (found.error?.code === '42703') found = await list(orderColumns + returnColumns + partialColumns);
     if (found.error?.code === '42703') found = await list(orderColumns + returnColumns);
     if (found.error?.code === '42703') found = await list(orderColumns);
     const orders = check(found) as unknown as { id: string }[];
@@ -549,17 +551,64 @@ export function orderRoutes(
   });
   app.post('/api/orders', async (req, res) => {
     const { db, user } = await authenticate(req);
-    const { listing_id, request_id, protection_start } = z
-      .object({ listing_id: z.uuid(), request_id: z.uuid(), protection_start: z.boolean().optional() })
+    const { listing_id, request_id, protection_start, postage_option, postage_pence } = z
+      .object({
+        listing_id: z.uuid(),
+        request_id: z.uuid(),
+        protection_start: z.boolean().optional(),
+        // The postage service the buyer chose and the price they were shown for it (rule FEE-08).
+        postage_option: z.string().min(1).max(200).optional(),
+        postage_pence: z.number().int().positive().optional(),
+      })
       .strict()
       .parse(req.body);
     // The buyer protection fee pays for a service from Relofted, which the buyer asks to start at once
     // (Consumer Contracts Regulations). The request is required and its time kept on the order.
     if (protection_start !== true)
       throw new HttpError(400, 'Confirm that you want buyer protection to start when you pay.');
-    const order = check(
+    // Worked out before reserving, while the listing is still on sale. A request repeated after the
+    // item was reserved finds nothing to choose, and the order made the first time is returned as it is.
+    const options = await postageOptions(admin, sendcloud, listing_id);
+    const retried = options
+      ? null
+      : (await db.from('orders').select('id').eq('buyer_id', user.id).eq('request_id', request_id).maybeSingle()).data;
+    if (!options && !retried && postage_option !== undefined) {
+      // The buyer was shown services and now there are none. The usual reason is that someone else
+      // has just bought the item: say that, not that prices could not be loaded.
+      const item = await admin.from('listings').select('status').eq('id', listing_id).maybeSingle();
+      if ((item.data as { status: string } | null)?.status !== 'active')
+        throw new HttpError(409, 'This item is already reserved or sold.');
+    }
+    const postage = retried ? null : chosenPostage(options, postage_option, postage_pence);
+    let order = check(
       await db.rpc('order_action', { p_action: 'reserve', p_listing: listing_id, p_request: request_id }),
     ) as OrderRow;
+    if (postage && order.status === 'awaiting_payment') {
+      // The server's own key records the service and its price; a member cannot set their own.
+      const priced = await admin.rpc('order_set_postage', {
+        p_order: order.id,
+        p_code: postage.code,
+        p_name: postage.name,
+        p_pence: postage.pence,
+      });
+      if (priced.error) {
+        reportError('Postage could not be recorded for order', undefined, {
+          order: order.id,
+          code: String(priced.error.code),
+        });
+        await db.rpc('order_action', { p_action: 'cancel', p_order: order.id });
+        throw new HttpError(
+          503,
+          'Postage could not be added to your order. You have not been charged; please try again.',
+        );
+      }
+      order = priced.data as OrderRow;
+    } else if (postage_option !== undefined && order.status === 'awaiting_payment' && !order.postage_code) {
+      // An earlier try reserved the item but stopped before the choice was recorded. Going on would
+      // charge the fixed amount, not the price the buyer was shown: start again instead.
+      await db.rpc('order_action', { p_action: 'cancel', p_order: order.id });
+      throw new HttpError(503, 'Your checkout was interrupted. You have not been charged; please try again.');
+    }
     const noted = await admin
       .from('orders')
       .update({ protection_requested_at: new Date().toISOString() })

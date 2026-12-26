@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { HttpError } from './errors.js';
 import { reportError } from './error-monitor.js';
 import { parcelForCategory, parcelSizeIds, type ParcelSize } from '../shared/parcel-sizes.js';
 import type { PostageOption, Sendcloud } from './sendcloud.js';
@@ -44,4 +45,27 @@ export async function postageOptions(
     reportError('Postage prices could not be loaded', error);
     return null;
   }
+}
+
+/**
+ * The service a buyer chose, checked against what is offered now (rule FEE-08). Null when there is
+ * nothing to choose and the buyer chose nothing: the fixed charge applies. Refuses, with words the
+ * buyer can act on, a missing or unknown choice and a price that is not the one the buyer was shown,
+ * so nobody is charged a postage price they have not seen.
+ */
+export function chosenPostage(
+  options: PostageOption[] | null,
+  code: string | undefined,
+  shownPence: number | undefined,
+): PostageOption | null {
+  if (!options) {
+    if (code === undefined) return null;
+    throw new HttpError(503, 'Postage prices could not be loaded. You have not been charged; please try again.');
+  }
+  if (code === undefined) throw new HttpError(409, 'Choose a postage service, then pay.');
+  const option = options.find(candidate => candidate.code === code);
+  if (!option) throw new HttpError(409, 'That postage service is no longer offered. Choose another, then pay.');
+  if (option.pence !== shownPence)
+    throw new HttpError(409, 'The price of postage has changed. Check the new total, then pay.');
+  return option;
 }

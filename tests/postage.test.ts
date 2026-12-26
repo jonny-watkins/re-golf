@@ -57,7 +57,10 @@ test('postage services offered: long enough, home delivery, priced in pounds wit
       raw('evri:euro', 'evri', '2.00', { quotes: [{ price: { total: { value: '2.00', currency: 'EUR' } } }] }),
       raw('rm:unpriced', 'rm', '0', { quotes: [] }),
       raw('test_carrier:national', 'test_carrier', '0.50'),
-      raw('parcelforce:48', 'parcelforce', '9.99'),
+      raw('parcelforce:48', 'parcelforce', '9.99', {
+        carrier: { code: 'parcelforce', name: 'Parcelforce by Sendcloud' },
+        product: { name: 'Parcelforce express48' },
+      }),
     ],
     'long',
     2000,
@@ -65,7 +68,8 @@ test('postage services offered: long enough, home delivery, priced in pounds wit
   // £7.76 plus 20% VAT is £9.312, rounded up to the penny so Relofted never pays part of it.
   assert.deepEqual(options, [
     { code: 'fedex:domestic/economy', carrier: 'fedex', name: 'FEDEX Standard', pence: 932 },
-    { code: 'parcelforce:48', carrier: 'parcelforce', name: 'PARCELFORCE Standard', pence: 1199 },
+    // A product name that already starts with the carrier's is not given it twice.
+    { code: 'parcelforce:48', carrier: 'parcelforce', name: 'Parcelforce express48', pence: 1199 },
   ]);
   // At most three are offered.
   const many = ['a', 'b', 'c', 'd'].map((carrier, i) => raw(carrier + ':x', carrier, String(5 - i)));

@@ -5,7 +5,7 @@ import { artSvg } from './art';
 import { parcelForCategory, parcelSizes, type ParcelSize } from '../shared/parcel-sizes';
 import { sampleListings } from './samples';
 import { setupMessages } from './messages';
-import { setupOrders } from './orders';
+import { setupOrders, type PostageOption } from './orders';
 import { setupAdmin } from './admin';
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -110,6 +110,9 @@ let pricing: { feeFixedPence: number; feeBps: number; feeMinPence?: number; deli
 const withFee = (pence: number) =>
   pence + Math.max(pricing!.feeMinPence || 0, pricing!.feeFixedPence + Math.round((pence * pricing!.feeBps) / 10000));
 let quotedListing = '';
+// The postage services offered for the listing being bought (null: the fixed charge), and the one chosen.
+let postageOptions: PostageOption[] | null = null;
+let chosenPostage: PostageOption | undefined;
 const holdNote =
   'Relofted holds your payment until you have received the item and had time to check it. The seller is paid only after that.';
 
@@ -707,23 +710,57 @@ el('checkout-button').addEventListener('click', async () => {
   try {
     if (quotedListing !== id) {
       // First press shows the full, server-calculated price; the second press pays.
-      const quote = await orders.quote(id);
+      const [quote, postage] = await Promise.all([orders.quote(id), orders.postage(id).catch(() => null)]);
       if (current?.id !== id) return;
-      el('price-breakdown').innerHTML = [
-        ['Item price', quote.item_pence],
-        ['Buyer protection fee', quote.fee_pence],
-        ['Tracked delivery', quote.delivery_pence],
-        ['Total to pay', quote.total_pence],
-      ]
-        .map(([label, pence]) => `<div>${label}: <strong>${pounds(pence as number)}</strong></div>`)
-        .join('');
-      el('price-breakdown').insertAdjacentHTML(
+      postageOptions = postage;
+      // Where there are postage services to choose from, the cheapest starts chosen.
+      chosenPostage = postage?.[0];
+      const breakdown = el('price-breakdown');
+      const showPrices = () => {
+        const delivery = chosenPostage ? chosenPostage.pence : quote.delivery_pence;
+        const total = quote.item_pence + quote.fee_pence + delivery;
+        breakdown.querySelector('.price-lines')!.innerHTML = [
+          ['Item price', quote.item_pence],
+          ['Buyer protection fee', quote.fee_pence],
+          [chosenPostage ? 'Tracked postage' : 'Tracked delivery', delivery],
+          ['Total to pay', total],
+        ]
+          .map(([label, pence]) => `<div>${label}: <strong>${pounds(pence as number)}</strong></div>`)
+          .join('');
+        buy.textContent = `Pay ${pounds(total)} securely`;
+      };
+      breakdown.innerHTML = '<div class="price-lines"></div>';
+      if (postage) {
+        const choice = document.createElement('fieldset');
+        choice.className = 'postage-choice';
+        const legend = document.createElement('legend');
+        legend.textContent = 'Choose your postage';
+        choice.append(legend);
+        for (const option of postage) {
+          const label = document.createElement('label');
+          const input = document.createElement('input');
+          input.type = 'radio';
+          input.name = 'postage-option';
+          input.value = option.code;
+          input.checked = option === chosenPostage;
+          input.addEventListener('change', () => {
+            chosenPostage = option;
+            showPrices();
+          });
+          const text = document.createElement('span');
+          text.textContent = `${option.name}: ${pounds(option.pence)}`;
+          label.append(input, ' ', text);
+          choice.append(label);
+        }
+        breakdown.append(choice);
+      }
+      showPrices();
+      breakdown.insertAdjacentHTML(
         'beforeend',
         `<p class="estimate-note">You are buying from a private seller, so the 14-day right to cancel and shop quality guarantees do not apply. You are covered by <a href="/buyer-protection.html" target="_blank" rel="noopener">Relofted buyer protection</a> instead.</p>
         <label class="confirm-line"><input id="protection-start" type="checkbox"> <span>I want Relofted buyer protection to start as soon as I pay. If the order is cancelled or I am refunded, I get the fee back.</span></label>`,
       );
       quotedListing = id;
-      buy.textContent = `Pay ${pounds(quote.total_pence)} securely`;
     } else {
       const agreed = document.querySelector<HTMLInputElement>('#protection-start');
       if (!agreed?.checked) {
@@ -731,9 +768,11 @@ el('checkout-button').addEventListener('click', async () => {
         agreed?.focus();
         return;
       }
-      await orders.buy(id);
+      await orders.buy(id, postageOptions ? chosenPostage : undefined);
     }
   } catch (error) {
+    // Prices may have moved: the next press shows them again before anything is paid.
+    quotedListing = '';
     message('listing-message', errorMessage(error));
   } finally {
     buy.disabled = false;

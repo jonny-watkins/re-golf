@@ -38,7 +38,11 @@ export function choosePostage(options: RawOption[], size: ParcelSize, vatBps: nu
     const cost = Math.round(Number(total.value) * 100);
     if (!Number.isFinite(cost) || cost <= 0) continue;
     const pence = Math.ceil((cost * (10_000 + vatBps)) / 10_000);
-    const name = `${option.carrier?.name || carrier} ${option.product?.name || option.name || ''}`.trim();
+    // Most product names already begin with the carrier ("FedEx Domestic"): the carrier is not said twice.
+    const carrierName = option.carrier?.name || carrier;
+    const product = (option.product?.name || option.name || '').trim();
+    const sameStart = product.split(' ')[0].toLowerCase() === carrierName.split(' ')[0].toLowerCase();
+    const name = sameStart ? product : `${carrierName} ${product}`.trim();
     const current = best.get(carrier);
     if (!current || pence < current.pence) best.set(carrier, { code, carrier, name, pence });
   }
