@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createApp } from '../server/app';
 import { readConfig } from '../server/config';
-import type { Payments } from '../server/payments';
+import { deliveryLine, type Payments } from '../server/payments';
 import { chosenPostage } from '../server/postage';
 
 type Row = Record<string, any>;
@@ -269,4 +269,12 @@ test('buying with a chosen service: the server records it with its own key, then
     errors.mock.restore();
     server.close();
   }
+});
+
+// Rule: FEE-08 (docs/rules-register.md)
+test('the payment page names the postage service the buyer chose', () => {
+  assert.equal(deliveryLine({ postage_name: 'Royal Mail Tracked 48' }), 'Postage: Royal Mail Tracked 48');
+  // No choice was offered: the fixed charge keeps its old name.
+  assert.equal(deliveryLine({ postage_name: null }), 'Tracked delivery');
+  assert.equal(deliveryLine({}), 'Tracked delivery');
 });

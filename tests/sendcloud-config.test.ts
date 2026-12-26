@@ -24,8 +24,13 @@ test('postage labels are off until both Sendcloud keys are set, and never real o
   // Asking for real labels does nothing while payments are in test mode.
   assert.equal(readConfig({ ...base, ...sendcloud, SENDCLOUD_REAL_LABELS: 'true' }).sendcloud?.testLabels, true);
   const live = { ...base, STRIPE_SECRET_KEY: made(['sk', 'live', ''].join('_')), ALLOW_LIVE_PAYMENTS: 'true' };
-  // With live payments, labels stay test labels until the separate switch is set.
-  assert.equal(readConfig({ ...live, ...sendcloud }).sendcloud?.testLabels, true);
+  // Rule: ORD-17. With live payments a buyer pays real money for postage, so a test label, which
+  // carries nothing, must never be what the seller is given: the site refuses to start half set up.
+  assert.throws(() => readConfig({ ...live, ...sendcloud }), /SENDCLOUD_REAL_LABELS=true/);
+  assert.throws(
+    () => readConfig({ ...live, ...sendcloud, SENDCLOUD_REAL_LABELS: 'false' }),
+    /SENDCLOUD_REAL_LABELS=true/,
+  );
   assert.equal(readConfig({ ...live, ...sendcloud, SENDCLOUD_REAL_LABELS: 'true' }).sendcloud?.testLabels, false);
   assert.equal(readConfig({ ...base, ...sendcloud, SENDCLOUD_PRICE_VAT_BPS: '0' }).sendcloud?.vatBps, 0);
 

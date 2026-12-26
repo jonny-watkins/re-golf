@@ -135,6 +135,12 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     throw new Error('Postage labels require payments and SUPABASE_SECRET_KEY.');
   if (sendcloudPublic && sendcloudWebhook.length < 16)
     throw new Error('Set SENDCLOUD_WEBHOOK_SECRET (at least 16 characters) to the webhook key entered in Sendcloud.');
+  // A buyer who pays real money for postage must get a real label: never a test label on live payments.
+  const realLabels = env.SENDCLOUD_REAL_LABELS === 'true';
+  if (sendcloudPublic && /^(sk|rk)_live_/.test(stripeSecretKey) && !realLabels)
+    throw new Error(
+      'With live payments, set SENDCLOUD_REAL_LABELS=true or remove the Sendcloud keys: a test label cannot carry a real parcel.',
+    );
   const vatBps = Number(env.SENDCLOUD_PRICE_VAT_BPS ?? 2000);
   if (!Number.isInteger(vatBps) || vatBps < 0 || vatBps > 5000)
     throw new Error('SENDCLOUD_PRICE_VAT_BPS must be a whole number of basis points from 0 to 5000.');
@@ -144,7 +150,7 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
         secretKey: sendcloudSecret,
         webhookSecret: sendcloudWebhook,
         // Real labels only with live payments and an explicit switch, never from the preview.
-        testLabels: !(/^(sk|rk)_live_/.test(stripeSecretKey) && env.SENDCLOUD_REAL_LABELS === 'true'),
+        testLabels: !(/^(sk|rk)_live_/.test(stripeSecretKey) && realLabels),
         vatBps,
       }
     : null;
