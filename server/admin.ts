@@ -197,15 +197,21 @@ export function adminRoutes(
         p_ref: reference,
         p_event: null,
       });
-    } else if (input.decision === 'refund' && ['released', 'release_due'].includes(order.funds)) {
-      // The seller has been, or is about to be, paid: take the payout back first.
+    } else if (input.decision === 'refund' && order.funds === 'released') {
+      // Rule PAY-10: the buyer's time to report a problem has passed and the seller has the money.
+      throw new HttpError(
+        409,
+        'The seller has been paid for this order, so the sale is final and it cannot be refunded.',
+      );
+    } else if (input.decision === 'refund' && order.funds === 'release_due') {
+      // The seller is about to be paid: stop the payout first. The database refuses if it has just left.
       result = await admin.rpc('order_clawback', { p_action: 'start', p_order: id, p_ref: reference, p_refund: true });
       if (missing(result.error))
         throw new HttpError(
           409,
-          'Refunding after payout needs the latest database update. Apply the pending migration first.',
+          'Stopping a payout needs the latest database update. Apply the pending migration first.',
         );
-      if (!result.error && order.funds === 'release_due')
+      if (!result.error)
         result = await admin.rpc('order_system', {
           p_action: 'resolve_refund',
           p_order: id,
