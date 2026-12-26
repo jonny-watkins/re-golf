@@ -1,3 +1,4 @@
+import { sameRequestNextTry } from '../shared/retry';
 import { trackingLink } from '../shared/tracking';
 import { maxPhotoBytes } from '../shared/listing-options';
 
@@ -11,6 +12,8 @@ type Order = {
   item_pence: number;
   fee_pence: number;
   delivery_pence: number;
+  /** The postage service the buyer chose, where there was a choice. */
+  postage_name?: string | null;
   total_pence: number;
   status: string;
   funds: string;
@@ -40,6 +43,8 @@ type Quote = {
   total_pence: number;
   hold_hours: number;
 };
+/** A postage service the buyer can choose, at its full price. */
+export type PostageOption = { code: string; carrier: string; name: string; pence: number };
 type Api = <T>(path: string, options?: RequestInit) => Promise<T>;
 
 export function setupOrders(
@@ -252,12 +257,14 @@ export function setupOrders(
       row,
       'p',
       buying
-        ? `Item ${money(order.item_pence)} + buyer protection ${money(order.fee_pence)} + tracked delivery ${money(order.delivery_pence)} = ${money(order.total_pence)}`
+        ? `Item ${money(order.item_pence)} + buyer protection ${money(order.fee_pence)} + ${order.postage_name ? `postage by ${order.postage_name}` : 'tracked delivery'} ${money(order.delivery_pence)} = ${money(order.total_pence)}`
         : order.partial_item_pence
           ? `You receive ${money(order.item_pence + order.delivery_pence - order.partial_item_pence)} (item ${money(order.item_pence)} + postage ${money(order.delivery_pence)} − partial refund ${money(order.partial_item_pence)})`
           : `You receive ${money(order.item_pence + order.delivery_pence)} (item ${money(order.item_pence)} + postage ${money(order.delivery_pence)})`,
       'order-amounts',
     );
+    if (!buying && order.postage_name && ['paid', 'awaiting_payment'].includes(order.status))
+      add(row, 'p', `The buyer chose and paid for postage by ${order.postage_name}. Post the item with that service.`);
     tracked(row, 'Tracking', order.tracking);
     if (order.issue) add(row, 'p', `Reported problem: ${order.issue}`);
     if (issuePhotos.length) {
@@ -723,14 +730,29 @@ export function setupOrders(
         method: 'POST',
         body: JSON.stringify({ listing_id: listing }),
       }).then(data => data.quote),
-    /** Reserves the item and sends the buyer to the payment page. */
-    async buy(listing: string) {
+    /** The postage services the buyer can choose for a listing, or null when postage is the fixed charge. */
+    postage: (listing: string) =>
+      api<{ options: PostageOption[] | null }>('/api/orders/postage', {
+        method: 'POST',
+        body: JSON.stringify({ listing_id: listing }),
+      }).then(data => data.options),
+    /** Reserves the item and sends the buyer to the payment page. `postage` is the service they chose, if any. */
+    async buy(listing: string, postage?: PostageOption) {
       const request = requests.get(listing) || crypto.randomUUID();
       requests.set(listing, request);
       const data = await api<{ order: Order; checkout_url?: string }>('/api/orders', {
         method: 'POST',
         // The buyer has ticked the box asking for buyer protection to start when they pay.
-        body: JSON.stringify({ listing_id: listing, request_id: request, protection_start: true }),
+        body: JSON.stringify({
+          listing_id: listing,
+          request_id: request,
+          protection_start: true,
+          ...(postage ? { postage_option: postage.code, postage_pence: postage.pence } : {}),
+        }),
+      }).catch(error => {
+        // After a refusal from the server the next try is a new request (see shared/retry.ts).
+        if (!sameRequestNextTry(error)) requests.delete(listing);
+        throw error;
       });
       requests.delete(listing);
       if (data.checkout_url) location.assign(data.checkout_url);

@@ -133,6 +133,11 @@ footer .brand-mark svg { width: 17px; height: 17px; }
 .confirm-line { display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; line-height: 1.45; margin: 12px 0; }
 .confirm-line input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
 .confirm-line[hidden], #tax-form[hidden], #sending-form[hidden] { display: none; }
+.postage-choice { border: 1px solid #edf0eb; border-radius: 10px; padding: 10px 12px; margin: 0; display: grid; gap: 8px; }
+.postage-choice legend { font-weight: 700; padding: 0 6px; }
+.postage-choice label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.postage-choice input { width: 18px; height: 18px; flex: none; }
+.price-lines { display: grid; gap: 9px; }
 .company-line { font-size: .78rem; margin-top: 6px; }
 .link-button { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; }
 

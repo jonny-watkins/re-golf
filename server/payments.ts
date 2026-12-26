@@ -29,6 +29,9 @@ export type OrderRow = {
   /** What the buyer gets back after a partial refund (that amount plus the same share of the fee). */
   partial_refund_pence?: number | null;
   partial_refund_ref?: string | null;
+  /** The postage service the buyer chose, where there was a choice; its price is delivery_pence. */
+  postage_code?: string | null;
+  postage_name?: string | null;
 };
 export type Address = { name: string; line1: string; line2: string | null; city: string; postcode: string };
 export type PaymentEvent = { id: string } & (

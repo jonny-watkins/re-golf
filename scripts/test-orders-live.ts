@@ -690,6 +690,84 @@ try {
           `${template} email queued`,
         );
     });
+  // The next check needs the Sendcloud keys in the local settings file and migration
+  // 20261226150000_postage_choice.sql. It reads real prices from Sendcloud and makes a real Stripe test
+  // payment page. No label is bought.
+  if (!config.sendcloud || (await admin.from('orders').select('postage_code').limit(1)).error)
+    console.log('SKIP postage choice: needs the Sendcloud keys and 20261226150000_postage_choice.sql');
+  else
+    await check(
+      'the buyer chooses a postage service at its real price, and is charged that (FEE-07, FEE-08)',
+      async () => {
+        // Runs this build locally against the same database and Stripe sandbox, as the support check does:
+        // the test site has no Sendcloud keys until labels are built.
+        const origin = 'http://127.0.0.1:' + (local!.address() as AddressInfo).port;
+        const call = async (user: User, path: string, body: unknown, method = 'POST') => {
+          const response = await fetch(origin + path, {
+            method,
+            headers: { Authorization: 'Bearer ' + user.token, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          return { status: response.status, data: (await response.json()) as any };
+        };
+        const item = await newListing(seller, 2000);
+        const buying = { listing_id: item, protection_start: true };
+        // Until the seller has saved a sending address there is nothing to price: the fixed charge applies.
+        assert.equal((await call(bob, '/api/orders/postage', { listing_id: item })).data.options, null);
+        const address = { name: 'Test Seller', line1: '1 Test Fairway', city: 'Leeds', postcode: 'LS1 4AP' };
+        assert.equal((await call(seller, '/api/me/sending-address', address, 'PUT')).status, 200);
+        try {
+          const offered = (await call(bob, '/api/orders/postage', { listing_id: item })).data.options as {
+            code: string;
+            name: string;
+            pence: number;
+          }[];
+          assert.ok(Array.isArray(offered) && offered.length >= 1 && offered.length <= 3, JSON.stringify(offered));
+          assert.ok(
+            offered.every(
+              (option, index) => option.pence > 0 && (index === 0 || option.pence >= offered[index - 1].pence),
+            ),
+            'priced, cheapest first: ' + JSON.stringify(offered),
+          );
+          console.log(
+            '   Sendcloud offers for one club: ' +
+              offered.map(o => `${o.name} £${(o.pence / 100).toFixed(2)}`).join(', '),
+          );
+          const choice = offered[0];
+          // No choice, or a price the buyer was not shown: refused, and nothing is reserved.
+          assert.equal((await call(bob, '/api/orders', { ...buying, request_id: randomUUID() })).status, 409);
+          assert.equal(
+            (
+              await call(bob, '/api/orders', {
+                ...buying,
+                request_id: randomUUID(),
+                postage_option: choice.code,
+                postage_pence: choice.pence + 1,
+              })
+            ).status,
+            409,
+          );
+          const made = await call(bob, '/api/orders', {
+            ...buying,
+            request_id: randomUUID(),
+            postage_option: choice.code,
+            postage_pence: choice.pence,
+          });
+          assert.equal(made.status, 201, JSON.stringify(made.data));
+          const row = await dbOrder(made.data.order.id);
+          assert.deepEqual(
+            [row.delivery_pence, row.postage_code, row.postage_name, row.total_pence],
+            [choice.pence, choice.code, choice.name, 2000 + row.fee_pence + choice.pence],
+          );
+          // Stripe's payment page asks for exactly that total.
+          const session = await stripe.checkout.sessions.retrieve(row.checkout_ref);
+          assert.equal(session.amount_total, row.total_pence);
+          assert.equal((await call(bob, `/api/orders/${row.id}/cancel`, {})).status, 200);
+        } finally {
+          await admin.from('seller_addresses').delete().eq('seller_id', seller.id);
+        }
+      },
+    );
   // The next checks need migration 20261117210000_accounts_and_emails.sql.
   const accountsReady = !(await admin.from('profiles').select('suspended_at').limit(1)).error;
   if (!accountsReady)
