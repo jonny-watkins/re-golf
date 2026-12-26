@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { messageSender } from './conversation-details.js';
+import { missing } from './db.js';
 
 export type EmailSender = (message: { to: string; subject: string; text: string }) => Promise<void>;
 type Row = {
@@ -199,12 +200,19 @@ export function resendSender(apiKey: string, from: string): EmailSender {
  */
 export async function sendPendingEmails(admin: SupabaseClient, send: EmailSender, origin: string) {
   const result = { sent: 0, dropped: 0, failed: 0 };
-  const pending = await admin
-    .from('email_outbox')
-    .select('id,user_id,template,data,created_at,attempts')
-    .is('sent_at', null)
-    .order('id')
-    .limit(50);
+  // The database hands over the unsent emails and marks each as taken in the same step, so two runs
+  // at once (two servers) never send the same email. Before that migration is applied, read them directly.
+  let claimed = true;
+  let pending: { data: unknown; error: { code?: string } | null } = await admin.rpc('email_claim', { p_limit: 50 });
+  if (pending.error && missing(pending.error)) {
+    claimed = false;
+    pending = await admin
+      .from('email_outbox')
+      .select('id,user_id,template,data,created_at,attempts')
+      .is('sent_at', null)
+      .order('id')
+      .limit(50);
+  }
   if (pending.error) {
     // The queue arrives with a later migration; until then there is nothing to send.
     if (['PGRST205', '42P01'].includes(pending.error.code || '')) return result;
@@ -212,7 +220,7 @@ export async function sendPendingEmails(admin: SupabaseClient, send: EmailSender
   }
   const finish = (id: number, note: string | null) =>
     admin.from('email_outbox').update({ sent_at: new Date().toISOString(), last_error: note }).eq('id', id);
-  for (const row of pending.data as Row[]) {
+  for (const row of (pending.data as Row[]).sort((a, b) => a.id - b.id)) {
     // A new-message email says who wrote. The name is looked up now, not stored in the queue.
     const data =
       row.template === 'new_message' && row.data.conversation_id
@@ -241,7 +249,8 @@ export async function sendPendingEmails(admin: SupabaseClient, send: EmailSender
       else
         await admin
           .from('email_outbox')
-          .update({ attempts: row.attempts + 1, last_error: note })
+          // Handed back, so that the next run tries it again.
+          .update({ attempts: row.attempts + 1, last_error: note, ...(claimed ? { claimed_at: null } : {}) })
           .eq('id', row.id);
       result.failed++;
     }
