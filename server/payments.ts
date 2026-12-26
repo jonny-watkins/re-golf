@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { reportError } from './error-monitor.js';
+import { existingRefund } from './refund-lookup.js';
 import { disputeOutcome, overallOutcome, releaseKey, reversalKey, type DisputeOutcome } from './card-dispute.js';
 
 export type OrderRow = {
@@ -75,6 +76,12 @@ export const sellerAmount = (order: Pick<OrderRow, 'item_pence' | 'delivery_penc
  */
 export function stripePayments(secretKey: string, ...webhookSecrets: string[]): Payments {
   const stripe = new Stripe(secretKey);
+  /** Every refund the provider holds for a payment. */
+  const refundsFor = async (paymentRef: string) => {
+    const refunds: Stripe.Refund[] = [];
+    for await (const refund of stripe.refunds.list({ payment_intent: paymentRef, limit: 100 })) refunds.push(refund);
+    return refunds;
+  };
   const line = (name: string, amount: number) => ({
     quantity: 1,
     price_data: { currency: 'gbp', unit_amount: amount, product_data: { name } },
@@ -196,6 +203,9 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
     },
     async refund(order) {
       if (!order.payment_ref) throw new Error('Order has no payment to refund');
+      // A refund already made, whose record was lost, is found and not asked for again.
+      const made = existingRefund(await refundsFor(order.payment_ref), order.id, 'full');
+      if (made) return made;
       const refund = await stripe.refunds.create(
         { payment_intent: order.payment_ref, metadata: { order_id: order.id } },
         { idempotencyKey: `refund-${order.id}` },
@@ -205,6 +215,8 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
     async partialRefund(order) {
       if (!order.payment_ref) throw new Error('Order has no payment to refund');
       if (!order.partial_refund_pence) throw new Error('Order has no partial refund agreed');
+      const made = existingRefund(await refundsFor(order.payment_ref), order.id, 'partial');
+      if (made) return made;
       const refund = await stripe.refunds.create(
         {
           payment_intent: order.payment_ref,
