@@ -19,9 +19,11 @@ test('minimum buyer fee, and only sellers who can be paid can be bought from', a
   }
   const newListing = async (pence: number) => {
     await as(seller);
+    // A member lists with both confirmations given, as the database now requires (LIST-09, LIST-11).
+    await db.query('select public.confirm_private_seller()');
     return (
       await db.query<{ id: string }>(
-        "insert into public.listings(seller_id,name,brand,category,condition,price_pence,location) values($1,'G430','Ping','Drivers','Good',$2,'Leeds') returning id",
+        "insert into public.listings(seller_id,name,brand,category,condition,price_pence,location,genuine_confirmed_at) values($1,'G430','Ping','Drivers','Good',$2,'Leeds',now()) returning id",
         [seller, pence],
       )
     ).rows[0].id;

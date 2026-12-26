@@ -71,9 +71,11 @@ test('a reported problem is settled by refund, tracked return, withdrawal or sup
   async function disputed() {
     await admin("update public.orders set created_at=now()-interval '2 hours'");
     await as(seller);
+    // A member lists with both confirmations given, as the database now requires (LIST-09, LIST-11).
+    await db.query('select public.confirm_private_seller()');
     const listing = (
       await db.query<{ id: string }>(
-        "insert into public.listings(seller_id,name,brand,category,condition,price_pence,location) values($1,'G430','Ping','Drivers','Good',10000,'Leeds') returning id",
+        "insert into public.listings(seller_id,name,brand,category,condition,price_pence,location,genuine_confirmed_at) values($1,'G430','Ping','Drivers','Good',10000,'Leeds',now()) returning id",
         [seller],
       )
     ).rows[0].id;
