@@ -50,7 +50,7 @@ Nothing here has been done yet. The current preview, database and Stripe sandbox
   | `ADMIN_EMAILS` | support administrators' sign-in emails, comma-separated |
   | `EMAIL_API_KEY`, `EMAIL_FROM` | from step 4 |
   | `ERROR_MONITOR_DSN` | the DSN address of a Sentry project made for the live site (a separate project from the test site's, so live alerts stand out) |
-  | `PREVIEW_ACCESS_PASSWORD` | a long password for now; remove it at step 6 to open the site |
+  | `PREVIEW_ACCESS_PASSWORD` | a long password (24 characters or more) for now; step 6 replaces it with `SITE_PUBLIC` to open the site |
   | `COMPANY_NUMBER`, `REGISTERED_OFFICE` | shown in the site footer; the law requires both on the website (see LEGAL_REVIEW.md) |
 
 - [ ] [J] Add the custom domain in Render and point the domain's DNS at it as Render instructs. Wait for the HTTPS certificate.
@@ -85,7 +85,7 @@ Buying is off in a new database, and the preview password is still on.
 ## 6. Open
 
 - [ ] [J] Go/no-go decision recorded.
-- [ ] [J] Remove `PREVIEW_ACCESS_PASSWORD` from the production service and redeploy. The site is now public.
+- [ ] [J] On the production service, remove `PREVIEW_ACCESS_PASSWORD` and add `SITE_PUBLIC` with the value `true`, in the same save, then redeploy. The site is now public. (The server refuses to start with both, or with neither, so a slip here stops the deploy instead of opening or closing the site by accident; the previous deploy keeps running.)
 - [ ] [D] Confirm the site is reachable without a password and search engines are no longer told to ignore it.
 
 ## 7. First two weeks

@@ -35,6 +35,15 @@ test('Render uses the public origin and interface and fails closed without confi
   assert.equal(config.port, 10000);
   assert.equal(config.trustProxyHops, 1);
   assert.throws(() => readConfig({ ...env, PREVIEW_ACCESS_PASSWORD: '' }), /PREVIEW_ACCESS_PASSWORD/);
+  // Opening the site to the public is a deliberate setting, never the result of a missing password.
+  const open = readConfig({ ...env, PREVIEW_ACCESS_PASSWORD: '', SITE_PUBLIC: 'true' });
+  assert.equal(open.previewPassword, '');
+  assert.throws(() => readConfig({ ...env, SITE_PUBLIC: 'true' }), /cannot be both/);
+  assert.throws(() => readConfig({ ...env, PREVIEW_ACCESS_PASSWORD: '', SITE_PUBLIC: 'yes' }), /SITE_PUBLIC/);
+  assert.throws(
+    () => readConfig({ ...env, PREVIEW_ACCESS_PASSWORD: '', SITE_PUBLIC: 'false' }),
+    /PREVIEW_ACCESS_PASSWORD/,
+  );
   assert.equal(readConfig({ ...env, APP_ORIGIN: 'https://re-golf.example/' }).origin, 'https://re-golf.example');
   assert.throws(() => readConfig({ ...env, SUPABASE_URL: '', SUPABASE_PUBLISHABLE_KEY: '' }), /requires SUPABASE/);
   assert.throws(() => readConfig({ ...env, RENDER_EXTERNAL_URL: '' }), /public HTTPS/);
