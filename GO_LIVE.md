@@ -87,6 +87,7 @@ Buying is off in a new database, and the preview password is still on.
 - [ ] [J] Go/no-go decision recorded.
 - [ ] [J] On the production service, remove `PREVIEW_ACCESS_PASSWORD` and add `SITE_PUBLIC` with the value `true`, in the same save, then redeploy. The site is now public. (The server refuses to start with both, or with neither, so a slip here stops the deploy instead of opening or closing the site by accident; the previous deploy keeps running.)
 - [ ] [D] Confirm the site is reachable without a password and search engines are no longer told to ignore it.
+- [ ] [D] Open `https://<your domain>/api/health/proxy`. The two numbers must be equal. If they are not, set `TRUST_PROXY_HOPS` on the production service to the number shown as "forwarded" and redeploy: otherwise the limit on requests per visitor does not work properly. (A custom domain can add or remove a proxy.)
 
 ## 7. First two weeks
 
