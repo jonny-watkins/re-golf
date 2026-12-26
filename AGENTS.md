@@ -140,6 +140,10 @@ for someone who is not a developer.
   then a second card that works), `npm run test:returns:browser` (a return, as
   buyer and seller), `npm run test:dispute:live` (a card dispute the bank
   decides each way; about fifteen minutes) and `npm run test:listing:browser` (a listing's own page).
+  `npm run test:labels:browser` (the buyer chooses postage, Relofted buys the
+  label, the seller prints it) runs the built site on your computer instead,
+  because it needs the Sendcloud keys: run `npm run build` first. It only ever
+  makes Sendcloud's free test label.
   They create and delete their own test data, and refuse to run against
   anything but the development database and Stripe test keys
   (`scripts/dev-guard.ts`): never weaken that. The skill `launch-review` runs
