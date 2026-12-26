@@ -36,6 +36,7 @@ type Order = {
   partial_item_pence?: number | null;
   partial_refund_pence?: number | null;
   dispute_outcome?: string | null;
+  refund_ref?: string | null;
 };
 
 const columns = 'id,title,status,funds,total_pence,item_pence,delivery_pence,payment_ref,seller_id,updated_at';
@@ -44,7 +45,7 @@ const read = (select: string) =>
 // An accepted partial refund changes what Stripe should show. Its columns arrive with a later migration.
 const partial = ',partial_item_pence,partial_refund_pence';
 // So does the bank's decision on a card dispute; its column arrives later still.
-let found = await read(columns + partial + ',dispute_outcome');
+let found = await read(columns + partial + ',dispute_outcome,refund_ref');
 if (found.error && missing(found.error)) found = await read(columns + partial);
 if (found.error && missing(found.error)) found = await read(columns);
 const { data, error } = found;

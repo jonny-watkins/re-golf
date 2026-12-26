@@ -6,7 +6,7 @@ import { reportError } from './error-monitor.js';
 import type { OrderRow, PaymentEvent, Payments } from './payments.js';
 import { rateLimit } from 'express-rate-limit';
 import { missing, must } from './db.js';
-import { checkOpenDisputes, closeDispute } from './card-dispute.js';
+import { checkOpenDisputes, closeDispute, type DisputeOutcome } from './card-dispute.js';
 import { claimRelease, definitelyNotPaid, unclaimRelease } from './payout-claim.js';
 import { normalisePhoto } from './images.js';
 import { maxPhotoBytes } from '../shared/listings.js';
@@ -79,12 +79,16 @@ export function paymentWebhook(app: Express, admin: SupabaseClient, payments: Pa
       return;
     }
     // Any failure below returns 500, so the provider retries; handlers are repeat-safe.
-    await handlePaymentEvent(admin, event);
+    await handlePaymentEvent(admin, event, payments);
     res.json({ received: true });
   });
 }
 
-export async function handlePaymentEvent(admin: SupabaseClient, event: PaymentEvent) {
+export async function handlePaymentEvent(
+  admin: SupabaseClient,
+  event: PaymentEvent,
+  payments?: Pick<Payments, 'disputeResult'>,
+) {
   if (event.type === 'paid') {
     const order = must(
       await admin.from('orders').select('id,total_pence').eq('id', event.orderId).maybeSingle(),
@@ -174,7 +178,10 @@ export async function handlePaymentEvent(admin: SupabaseClient, event: PaymentEv
       return;
     }
     // The bank has decided (rule PAY-09). A refusal fails this message, so the provider sends it again.
-    await closeDispute(admin, order.id, event.outcome, event.disputeRef, event.id);
+    // A win is checked against every dispute on the payment: another may still be open, or lost.
+    let decided: { disputeRef: string; outcome: DisputeOutcome } | null = event;
+    if (event.outcome === 'won' && payments) decided = await payments.disputeResult(event.paymentRef);
+    if (decided) await closeDispute(admin, order.id, decided.outcome, decided.disputeRef, event.id);
   }
 }
 
@@ -221,11 +228,15 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
       reportError('Payout reversal failed for order', error, { order: order.id });
     }
   }
-  const refunds = must(
-    await admin.from('orders').select(columns).eq('funds', 'refund_due').order('updated_at').limit(50),
-    'Refund queue',
-  ) as OrderRow[];
+  const refundQueue = (select: string) =>
+    admin.from('orders').select(select).eq('funds', 'refund_due').order('updated_at').limit(50);
+  // Where a card dispute stands arrives with a later migration; until then no order has one recorded.
+  let owed = await refundQueue(columns + ',dispute_outcome');
+  if (owed.error && missing(owed.error)) owed = await refundQueue(columns);
+  const refunds = must(owed, 'Refund queue') as unknown as OrderRow[];
   for (const order of refunds) {
+    // While the bank is deciding a dispute the provider refuses any refund: wait for the decision.
+    if (order.dispute_outcome === 'open') continue;
     try {
       const ref = await payments.refund(order);
       must(

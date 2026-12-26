@@ -25,6 +25,21 @@ test('the money check expects from Stripe what the order rules say was paid and 
     refunded: 0,
     transferred: 0,
   });
+  // What Relofted had itself refunded before the bank decided is still what Stripe shows.
+  assert.deepEqual(expectedMoney({ ...order, funds: 'refunded', dispute_outcome: 'lost', refund_ref: 're_1' }), {
+    refunded: 11165,
+    transferred: 0,
+  });
+  assert.deepEqual(
+    expectedMoney({
+      ...order,
+      funds: 'refunded',
+      dispute_outcome: 'lost',
+      refund_ref: 'dp_1',
+      partial_refund_pence: 2114,
+    }),
+    { refunded: 2114, transferred: 0 },
+  );
   assert.deepEqual(expectedMoney({ ...order, funds: 'released', dispute_outcome: 'won' }), {
     refunded: 0,
     transferred: 10595,
