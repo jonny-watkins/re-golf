@@ -11,7 +11,7 @@ import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { readConfig } from '../server/config.js';
 import { missing } from '../server/db.js';
-import { expectedMoney } from '../server/reconcile-expect.js';
+import { expectedMoney, overdue } from '../server/reconcile-expect.js';
 
 const config = readConfig(existsSync('.env') ? (dotenv.parse(readFileSync('.env')) as NodeJS.ProcessEnv) : process.env);
 if (!config.stripeSecretKey) throw new Error('Set the Stripe keys in .env first.');
@@ -40,8 +40,14 @@ type Order = {
 };
 
 const columns = 'id,title,status,funds,total_pence,item_pence,delivery_pence,payment_ref,seller_id,updated_at';
+// Orders made in the period, and any older order whose money is still due to move or which is frozen:
+// an old order that is stuck must not drop out of sight.
 const read = (select: string) =>
-  admin.from('orders').select(select).gte('created_at', since.toISOString()).order('created_at');
+  admin
+    .from('orders')
+    .select(select)
+    .or(`created_at.gte."${since.toISOString()}",funds.in.(release_due,refund_due,reversal_due),status.eq.disputed`)
+    .order('created_at');
 // An accepted partial refund changes what Stripe should show. Its columns arrive with a later migration.
 const partial = ',partial_item_pence,partial_refund_pence';
 // So does the bank's decision on a card dispute; its column arrives later still.
@@ -99,6 +105,10 @@ for (const order of orders) {
     case 'reversed': {
       const want = expectedMoney(order)!;
       expect(want.refunded, want.transferred);
+      if (overdue(order, true, waitingMinutes))
+        problems.push(
+          `${label}: a card dispute has been open for ${Math.round(waitingMinutes / 1440)} days. Check it in the Stripe dashboard`,
+        );
       if (order.funds === 'held') totals.held += order.total_pence;
       break;
     }
@@ -106,9 +116,14 @@ for (const order of orders) {
     case 'refund_due':
     case 'reversal_due':
       // In progress. A seller who has not set up payouts can legitimately wait; everything else should not.
-      if ((order.funds !== 'release_due' || payable.has(order.seller_id)) && waitingMinutes > 60)
+      if (overdue(order, payable.has(order.seller_id), waitingMinutes))
         problems.push(`${label}: waiting ${Math.round(waitingMinutes)} minutes for the money to move`);
-      else pending.push(`${label}: in progress for ${Math.round(waitingMinutes)} minutes`);
+      else
+        pending.push(
+          order.dispute_outcome === 'open'
+            ? `${label}: waiting for the buyer's bank to decide a card dispute`
+            : `${label}: in progress for ${Math.round(waitingMinutes)} minutes`,
+        );
       break;
     default:
       problems.push(`${label}: Stripe has a payment but the order shows no money`);
