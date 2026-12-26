@@ -22,7 +22,7 @@ This is the **only current plan** for the golf club marketplace.
 
 ## Next task
 
-Nothing for a developer is waiting before the pilot. Task 27 (who pays return postage) waits on Q14; tasks 9 to 12 (postage) need O1 and O2; task 16 needs O5; task 24 (photo check) is for after the pilot; Task 18 (error monitoring) is built and waits only on O7: once the owner has put the Sentry address in `.env`, finish it by running `npm run test:error-monitor`.
+Task 9 (the buyer chooses postage at cost price): part 1 is merged, the checkout part is next, then task 10 (labels). The pilot can start without them, on the fixed postage charge. Task 27 (who pays return postage) waits on Q14; task 16 needs O5; task 24 (photo check) is for after the pilot; Task 18 (error monitoring) is built and waits only on O7: once the owner has put the Sentry address in `.env`, finish it by running `npm run test:error-monitor`.
 
 ## Goals
 
@@ -73,7 +73,7 @@ it and say when.
 | 6 | The owner looks over the `payments` branch and it is merged into `main`, so that new branches can start from `main` as `AGENTS.md` asks. Until then, branch from `payments`. | – | todo | |
 | 7 | When the live Render service and Supabase project exist, add their names to `scripts/hooks/guard.config.mjs`. | `GO_LIVE.md` steps 1 and 3 | todo | |
 | 8 | Name each rule's ID from `docs/rules-register.md` in the test that proves it, and add tests for the two rules that have none: ORD-03 (the limit of 10 checkouts an hour) and ORD-13 (UK delivery addresses only). | 3 | done | 25 December 2026. 61 tests name their rules, and a new test fails if a rule in the register is named by none. Tests were added for ORD-03 and ORD-13, and for two more rules found to have none: ACC-05 (no account deletion during an order) and LIST-09 (the private-seller confirmation on a first listing). |
-| 9 | In-app postage, part 1: show the buyer live postage prices from Sendcloud at checkout, by parcel size, and charge postage at cost price (Decisions: Who pays postage). The test site must never buy a real label. | O1, O2 | todo | |
+| 9 | In-app postage, part 1: show the buyer live postage prices from Sendcloud at checkout, by parcel size, and charge postage at cost price (Decisions: Who pays postage). The test site must never buy a real label. | O1, O2 | in progress | Part 1 merged on 26 December 2026: the server can ask Sendcloud for prices and offer up to three services for a listing (rule FEE-07, `POST /api/orders/postage`). Nothing a buyer sees or pays has changed yet. Seen on the owner's Sendcloud account that day, prices including VAT: a small box £3.89 (InPost), £4.18 (Royal Mail) or £8.74 (DPD); one club or a long club £9.32 (FedEx only); a set £15.42 (FedEx only). Still to do: the buyer chooses a service at checkout and is charged its price. Do not put the Sendcloud keys on a hosted site until task 10 is done: until labels are bought, the seller would still be arranging postage. |
 | 10 | In-app postage, part 2: buy the label when the buyer pays and give it to the seller to print; cancel the label if the order is cancelled. Entering a tracking number by hand stays as the fallback. | 9 | todo | |
 | 11 | In-app postage, part 3: tracking updates from Sendcloud mark an order posted and delivered. | 10 | todo | |
 | 12 | In-app postage, stage 2: return labels bought in the app, and extra cover based on the item price. | 11 | todo | |
@@ -111,8 +111,8 @@ Actions only the owner can take, outside launch day (those are in
 
 | No. | Action | Needed for | Status |
 |---|---|---|---|
-| O1 | Open a Sendcloud account as Relofted Ltd. Ask Sendcloud: whether its marketplace integration covers private sellers, and on which plan; which services take a 125cm parcel; and the cost of extra cover up to £500. | Task 9 | todo |
-| O2 | In Sendcloud, add a payment method and turn on carriers. Put the two API keys in the local `.env` file as `SENDCLOUD_PUBLIC_KEY` and `SENDCLOUD_SECRET_KEY` (never in chat or in Git). | Task 9 | todo |
+| O1 | Open a Sendcloud account as Relofted Ltd. Ask Sendcloud: whether its marketplace integration covers private sellers, and on which plan; which services take a 125cm parcel; and the cost of extra cover up to £500. | Task 9 | in progress |
+| O2 | In Sendcloud, add a payment method and turn on carriers. Put the two API keys in the local `.env` file as `SENDCLOUD_PUBLIC_KEY` and `SENDCLOUD_SECRET_KEY` (never in chat or in Git). | Task 9 | done |
 | O3 | Once the business account is linked to Stripe, click through Stripe's payout set-up form once as a seller on the test site (Orders, then Set up payouts), using the test values in Stripe's own documentation, and rename the sandbox from "Re-Golf sandbox" to Relofted. Stripe shows a CAPTCHA to scripts, so this step cannot be automated. | Launch (`GO_LIVE.md` step 2) | todo |
 | O4 | Reword the sign-up and password-reset emails for Relofted (Supabase, Authentication, Emails, Templates). They still use Supabase's default wording. Relofted wording to paste in is in `docs/launch/sign-up-email-wording.md`. | Launch | todo |
 | O5 | Add `SUPABASE_DB_URL` to the local `.env` file: the Session pooler connection string from Supabase's Connect screen, with the database password. It is a secret. | Task 16 | todo |

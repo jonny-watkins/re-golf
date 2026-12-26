@@ -13,6 +13,18 @@ export type AppConfig = {
   adminEmails: string[];
   emailApiKey: string;
   emailFrom: string;
+  /**
+   * Postage labels through Sendcloud. Off until both keys are set. `testLabels` makes every label
+   * with Sendcloud's free test carrier while buyers still see real prices: on whenever Stripe is in test mode.
+   * `vatBps` is added to Sendcloud's prices (which exclude VAT) because Relofted cannot reclaim VAT.
+   */
+  sendcloud: {
+    publicKey: string;
+    secretKey: string;
+    webhookSecret: string;
+    testLabels: boolean;
+    vatBps: number;
+  } | null;
   /** Trading disclosures shown in the site footer: name, and once set, company number and registered office. */
   company: { name: string; number: string; office: string };
 };
@@ -114,6 +126,28 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     throw new Error('EMAIL_FROM must look like "Relofted <orders@example.co.uk>".');
   if (emailApiKey && !secretKey)
     throw new Error('Email requires SUPABASE_SECRET_KEY (the server-only sb_secret_ key).');
+  const sendcloudPublic = env.SENDCLOUD_PUBLIC_KEY?.trim() || '';
+  const sendcloudSecret = env.SENDCLOUD_SECRET_KEY?.trim() || '';
+  const sendcloudWebhook = env.SENDCLOUD_WEBHOOK_SECRET?.trim() || '';
+  if (Boolean(sendcloudPublic) !== Boolean(sendcloudSecret))
+    throw new Error('Set both SENDCLOUD_PUBLIC_KEY and SENDCLOUD_SECRET_KEY, or neither.');
+  if (sendcloudPublic && (!secretKey || !stripeSecretKey))
+    throw new Error('Postage labels require payments and SUPABASE_SECRET_KEY.');
+  if (sendcloudPublic && sendcloudWebhook.length < 16)
+    throw new Error('Set SENDCLOUD_WEBHOOK_SECRET (at least 16 characters) to the webhook key entered in Sendcloud.');
+  const vatBps = Number(env.SENDCLOUD_PRICE_VAT_BPS ?? 2000);
+  if (!Number.isInteger(vatBps) || vatBps < 0 || vatBps > 5000)
+    throw new Error('SENDCLOUD_PRICE_VAT_BPS must be a whole number of basis points from 0 to 5000.');
+  const sendcloud = sendcloudPublic
+    ? {
+        publicKey: sendcloudPublic,
+        secretKey: sendcloudSecret,
+        webhookSecret: sendcloudWebhook,
+        // Real labels only with live payments and an explicit switch, never from the preview.
+        testLabels: !(/^(sk|rk)_live_/.test(stripeSecretKey) && env.SENDCLOUD_REAL_LABELS === 'true'),
+        vatBps,
+      }
+    : null;
   return {
     supabaseUrl,
     publishableKey,
@@ -129,6 +163,7 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     adminEmails,
     emailApiKey,
     emailFrom,
+    sendcloud,
     company: {
       name: env.COMPANY_NAME?.trim() || 'Relofted Ltd',
       number: env.COMPANY_NUMBER?.trim() || '',
