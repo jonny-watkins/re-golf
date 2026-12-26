@@ -15,6 +15,7 @@ import { oneAtATime } from './one-at-a-time.js';
 import { forwardedCount } from './proxy-check.js';
 import { requestsPerMinute } from './request-limit.js';
 import { orderRoutes, paymentWebhook, settleOrders } from './orders.js';
+import { sellerLabelRoutes } from './seller-label.js';
 import { stripePayments, type Payments } from './payments.js';
 import { sendcloudClient, type Sendcloud } from './sendcloud.js';
 import { adminRoutes } from './admin.js';
@@ -556,6 +557,7 @@ export function createApp(
   complianceRoutes(app, authenticated);
   shippingRoutes(app, authenticated);
   if (payments && storageAdmin) orderRoutes(app, authenticated, storageAdmin, payments, config.origin, sendcloud);
+  if (storageAdmin && sendcloud?.labelPdf) sellerLabelRoutes(app, authenticated, storageAdmin, sendcloud);
   if (storageAdmin) {
     accountRoutes(app, authenticated, storageAdmin, payments);
     const sender = emailOverride || (config.emailApiKey ? resendSender(config.emailApiKey, config.emailFrom) : null);
