@@ -1,7 +1,14 @@
 import { parcelSizes, type ParcelSize } from '../shared/parcel-sizes.js';
+import type { SendingAddress } from '../shared/parcels.js';
 
 /** A postage service a buyer can choose at checkout. `pence` is the full cost to Relofted, VAT included. */
 export type PostageOption = { code: string; carrier: string; name: string; pence: number };
+/** Where a parcel goes. Only what the carrier needs to deliver it: no email address or phone number. */
+export type Recipient = { name: string; line1: string; line2: string; city: string; postcode: string };
+export type Label = { shipment: string; parcel: number; tracking: string; trackingUrl: string; carrier: string };
+
+// Sendcloud's free test carrier: a label that costs nothing and goes nowhere.
+const testOption = 'test_carrier:national';
 
 type RawOption = {
   code?: string;
@@ -60,10 +67,10 @@ export function sendcloudClient(
   fetcher: typeof fetch = fetch,
 ) {
   const auth = 'Basic ' + Buffer.from(`${settings.publicKey}:${settings.secretKey}`).toString('base64');
-  async function call(method: string, path: string, body?: unknown) {
+  async function call(method: string, path: string, body?: unknown, accept = 'application/json') {
     const response = await fetcher('https://panel.sendcloud.sc/api/v3' + path, {
       method,
-      headers: { Authorization: auth, Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: { Authorization: auth, Accept: accept, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(20_000),
     });
@@ -105,6 +112,93 @@ export function sendcloudClient(
       cache.set(key, { until: Date.now() + 10 * 60_000, value });
       value.catch(() => cache.delete(key));
       return value;
+    },
+
+    /**
+     * Buys (announces) the label. Repeat-safe: the order id is the external reference, and Sendcloud
+     * returns the existing shipment rather than a second label if it was already made.
+     */
+    async createLabel(input: {
+      order: string;
+      option: string;
+      size: ParcelSize;
+      from: SendingAddress;
+      to: Recipient;
+      itemPence: number;
+    }): Promise<Label> {
+      const response = await call('POST', '/shipments/announce', {
+        from_address: {
+          name: input.from.name,
+          address_line_1: input.from.line1,
+          ...(input.from.line2 ? { address_line_2: input.from.line2 } : {}),
+          postal_code: input.from.postcode,
+          city: input.from.city,
+          country_code: 'GB',
+          ...(input.from.phone ? { phone_number: input.from.phone } : {}),
+        },
+        to_address: {
+          name: input.to.name,
+          address_line_1: input.to.line1,
+          ...(input.to.line2 ? { address_line_2: input.to.line2 } : {}),
+          postal_code: input.to.postcode,
+          city: input.to.city,
+          country_code: 'GB',
+        },
+        ship_with: {
+          type: 'shipping_option_code',
+          properties: { shipping_option_code: settings.testLabels ? testOption : input.option },
+        },
+        parcels: [parcelOf(input.size)],
+        order_number: input.order.slice(0, 8).toUpperCase(),
+        external_reference_id: input.order,
+        total_order_price: { value: (input.itemPence / 100).toFixed(2), currency: 'GBP' },
+        label_details: { mime_type: 'application/pdf' },
+      });
+      const body = (await response.json().catch(() => null)) as {
+        data?: {
+          id?: string;
+          carrier?: { code?: string; name?: string };
+          parcels?: { id?: number; tracking_number?: string; tracking_url?: string }[];
+        };
+        errors?: { detail?: string; message?: string }[];
+      } | null;
+      const shipment = body?.data;
+      const parcel = shipment?.parcels?.[0];
+      if (![200, 201, 409].includes(response.status) || !shipment?.id || !parcel?.id) {
+        const reason = body?.errors
+          ?.map(error => error.detail || error.message)
+          .filter(Boolean)
+          .join('; ');
+        throw new Error(`Label not created (${response.status})${reason ? ': ' + reason.slice(0, 300) : ''}`);
+      }
+      return {
+        shipment: String(shipment.id),
+        parcel: Number(parcel.id),
+        tracking: parcel.tracking_number || '',
+        trackingUrl: parcel.tracking_url || '',
+        carrier: shipment.carrier?.name || shipment.carrier?.code || '',
+      };
+    },
+
+    /** The label as an A4 PDF for a home printer. */
+    async labelPdf(parcel: number) {
+      const response = await call(
+        'GET',
+        `/parcels/${parcel}/documents/label?paper_size=A4`,
+        undefined,
+        'application/pdf',
+      );
+      if (!response.ok) throw new Error(`Label unavailable (${response.status})`);
+      return Buffer.from(await response.arrayBuffer());
+    },
+
+    /** Cancels an unused label so Relofted is not charged. True once cancelled or queued for cancelling. */
+    async cancel(shipment: string) {
+      const response = await call('POST', `/shipments/${encodeURIComponent(shipment)}/cancel`);
+      if ([200, 202].includes(response.status)) return true;
+      if (response.status === 404) return true;
+      if (response.status === 409) return false;
+      throw new Error(`Label not cancelled (${response.status})`);
     },
   };
 }

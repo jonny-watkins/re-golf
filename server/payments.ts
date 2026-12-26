@@ -32,6 +32,8 @@ export type OrderRow = {
   /** The postage service the buyer chose, where there was a choice; its price is delivery_pence. */
   postage_code?: string | null;
   postage_name?: string | null;
+  /** Set once Relofted has bought the postage label for the order. */
+  label_parcel?: number | null;
 };
 export type Address = { name: string; line1: string; line2: string | null; city: string; postcode: string };
 export type PaymentEvent = { id: string } & (
@@ -67,8 +69,14 @@ export type Payments = {
   accountReady(account: string): Promise<boolean>;
 };
 
-export const sellerAmount = (order: Pick<OrderRow, 'item_pence' | 'delivery_pence' | 'partial_item_pence'>) =>
-  order.item_pence + order.delivery_pence - (order.partial_item_pence || 0);
+/**
+ * What the seller is paid (rule FEE-09): the item price, less any accepted partial refund, and the
+ * postage only when the seller arranged it. Where Relofted bought the label, the postage the buyer
+ * paid went to the carrier. The database's private.seller_share says the same.
+ */
+export const sellerAmount = (
+  order: Pick<OrderRow, 'item_pence' | 'delivery_pence' | 'partial_item_pence' | 'label_parcel'>,
+) => order.item_pence + (order.label_parcel ? 0 : order.delivery_pence) - (order.partial_item_pence || 0);
 
 /**
  * Stripe Connect, "separate charges and transfers": the buyer pays the platform

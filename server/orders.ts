@@ -12,6 +12,7 @@ import { normalisePhoto } from './images.js';
 import { maxPhotoBytes } from '../shared/listings.js';
 import { chosenPostage, postageOptions } from './postage.js';
 import type { Sendcloud } from './sendcloud.js';
+import { buyLabels, cancelUnusedLabels } from './labels.js';
 
 type Authenticate = (req: Request) => Promise<{ db: SupabaseClient; user: User }>;
 const orderColumns =
@@ -193,12 +194,28 @@ export async function handlePaymentEvent(
  * decided on. Safe to run repeatedly and concurrently: the provider calls are
  * idempotent per order, and the database only accepts each outcome once.
  */
-export async function settleOrders(admin: SupabaseClient, payments: Payments) {
+export async function settleOrders(
+  admin: SupabaseClient,
+  payments: Payments,
+  sendcloud: Pick<Sendcloud, 'createLabel' | 'cancel'> | null = null,
+) {
   const swept = must(await admin.rpc('order_sweep'), 'Order sweep') as Record<string, number>;
+  // Postage labels: buy one for each newly paid order, and cancel those of orders cancelled unposted.
+  const labels = { labels_bought: 0, labels_cancelled: 0, labels_failed: 0 };
+  if (sendcloud) {
+    for (const work of [buyLabels, cancelUnusedLabels])
+      await work(admin, sendcloud).then(
+        done => {
+          for (const [key, count] of Object.entries(done)) labels[key as keyof typeof labels] += count;
+        },
+        error => reportError('Postage label run failed', error),
+      );
+  }
   const columns =
     'id,listing_id,buyer_id,seller_id,title,item_pence,fee_pence,delivery_pence,total_pence,status,funds,created_at,expires_at,checkout_ref,payment_ref';
   const result = {
     ...swept,
+    ...(sendcloud ? labels : {}),
     reversed: 0,
     refunded: 0,
     partially_refunded: 0,
@@ -255,7 +272,10 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
   const releaseQueue = (select: string) =>
     admin.from('orders').select(select).eq('funds', 'release_due').order('updated_at').limit(50);
   // The partial refund columns arrive with a later migration; until then there are none.
-  let queued = await releaseQueue(columns + ',reversal_ref,partial_item_pence,partial_refund_pence,partial_refund_ref');
+  const partials = ',reversal_ref,partial_item_pence,partial_refund_pence,partial_refund_ref';
+  // Nor are there labels bought by Relofted until their migration: the seller of such an order is not paid the postage.
+  let queued = await releaseQueue(columns + partials + ',label_parcel');
+  if (queued.error && missing(queued.error)) queued = await releaseQueue(columns + partials);
   if (queued.error && missing(queued.error)) queued = await releaseQueue(columns);
   const releases = must(queued, 'Release queue') as unknown as OrderRow[];
   // A partial refund the buyer accepted goes back to them first, whether or not the seller can be
