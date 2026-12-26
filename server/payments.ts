@@ -69,6 +69,10 @@ export type Payments = {
   accountReady(account: string): Promise<boolean>;
 };
 
+/** The postage line on the payment page: the service the buyer chose (rule FEE-08), where there was a choice. */
+export const deliveryLine = (order: Pick<OrderRow, 'postage_name'>) =>
+  order.postage_name ? `Postage: ${order.postage_name}` : 'Tracked delivery';
+
 /**
  * What the seller is paid (rule FEE-09): the item price, less any accepted partial refund, and the
  * postage only when the seller arranged it. Where Relofted bought the label, the postage the buyer
@@ -112,7 +116,7 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
           line_items: [
             line(order.title, order.item_pence),
             ...(order.fee_pence ? [line('Relofted buyer protection fee', order.fee_pence)] : []),
-            ...(order.delivery_pence ? [line('Tracked delivery', order.delivery_pence)] : []),
+            ...(order.delivery_pence ? [line(deliveryLine(order), order.delivery_pence)] : []),
           ],
           shipping_address_collection: { allowed_countries: ['GB'] },
           // Fixed from the order's creation time so a retry sends identical parameters.
