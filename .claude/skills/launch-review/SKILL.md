@@ -52,6 +52,7 @@ These are what CI runs. A failure here blocks everything else; find the cause be
    - `npm run test:csp:browser -- https://re-golf-development.onrender.com` — the content security policy refuses nothing the pages need.
    - `npm run test:returns:browser` — the return flow as buyer and seller, with photos.
    - `npm run test:listing:browser` — listing pages, sharing, link previews.
+   - `npm run test:dispute:live` — a card dispute from start to finish, lost and won, with real disputes in Stripe's test mode (about fifteen minutes).
    - `npx tsx scripts/test-social-live.ts`, `npx tsx scripts/test-photos-live.ts`,
      `npx tsx scripts/test-auth-links.ts` — messages, favourites, photos, sign-up links.
 5. Each script deletes what it created. If one dies midway, check for leftover `orders-test-…@example.com`
