@@ -88,6 +88,20 @@ test("the bank's decision reaches the order from the provider's message, and fro
   // A database without the update is left alone.
   await handlePaymentEvent(fakeAdmin([{ id: 'o1', payment_ref: 'pi_1' }], () => ({ code: 'PGRST202' })).client, closed);
 
+  // A "won" message is not taken at its word: another dispute on the same payment may still be open,
+  // or lost. The provider is asked about them all, and only its overall answer is recorded.
+  const won: PaymentEvent = { ...closed, id: 'evt_10', outcome: 'won' };
+  const overall = async (answer: 'won' | 'lost' | null) => {
+    const db = fakeAdmin([{ id: 'o1', payment_ref: 'pi_1' }]);
+    await handlePaymentEvent(db.client, won, {
+      disputeResult: async () => (answer ? { disputeRef: 'dp_2', outcome: answer } : null),
+    });
+    return db.calls.map(call => `${call.p_action} ${call.p_ref}`);
+  };
+  assert.deepEqual(await overall(null), []);
+  assert.deepEqual(await overall('won'), ['won dp_2']);
+  assert.deepEqual(await overall('lost'), ['lost dp_2']);
+
   // The check: only orders whose dispute is open are asked about, and one failure does not stop the rest.
   const asked: string[] = [];
   const payments = {
@@ -127,6 +141,8 @@ test('a seller paid again after a dispute is won gets a new payout, not the answ
 test("support is told in the database's own words why a decision is refused during a card dispute", () => {
   const open = "The buyer's bank has not decided this card dispute yet. Nothing can be paid or refunded until it does.";
   assert.equal(disputeRefusal({ code: '23514', message: open }), open);
+  const paying = 'This order is being paid to the seller. Try again in a few minutes.';
+  assert.equal(disputeRefusal({ code: '23514', message: paying }), paying);
   assert.equal(disputeRefusal({ code: '23514', message: 'Order is not in dispute' }), null);
   assert.equal(disputeRefusal({ code: 'XX000', message: open }), null);
   assert.equal(disputeRefusal(null), null);

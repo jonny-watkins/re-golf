@@ -67,7 +67,7 @@ export async function checkOpenDisputes(admin: SupabaseClient, payments: Pick<Pa
     .select('id,payment_ref')
     .eq('dispute_outcome', 'open')
     .order('updated_at')
-    .limit(50);
+    .limit(500);
   // The column arrives with a database update; until then there are no open disputes to check.
   if (missing(found.error)) return 0;
   const open = must(found, 'Open card disputes') as { id: string; payment_ref: string | null }[];
@@ -84,10 +84,12 @@ export async function checkOpenDisputes(admin: SupabaseClient, payments: Pick<Pa
   return closed;
 }
 
-/** The database's own words when it refuses a support decision because of a card dispute. */
+/** The database's own words when it refuses a support decision because of a card dispute or a payout under way. */
 export function disputeRefusal(error: { code?: string; message?: string } | null) {
   const message = error?.code === '23514' ? error.message || '' : '';
-  return /^(The buyer's bank|This order is not waiting for a decision after a card dispute)/.test(message)
+  return /^(The buyer's bank|This order is not waiting for a decision after a card dispute|This order is being paid to the seller)/.test(
+    message,
+  )
     ? message
     : null;
 }

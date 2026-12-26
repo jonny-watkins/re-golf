@@ -9,6 +9,8 @@ export type SettledOrder = {
   partial_refund_pence?: number | null;
   /** 'lost' when the buyer's bank took the payment back after a card dispute. */
   dispute_outcome?: string | null;
+  /** The payment provider's reference for a full refund ("re_..."); after a lost dispute, the dispute's instead. */
+  refund_ref?: string | null;
 };
 
 /**
@@ -24,8 +26,10 @@ export function expectedMoney(order: SettledOrder): { refunded: number; transfer
     case 'released':
       return { refunded: partRefund, transferred: sellerShare };
     case 'refunded':
-      // After a lost card dispute the bank took the money: Relofted itself refunded nothing.
-      if (order.dispute_outcome === 'lost') return { refunded: 0, transferred: 0 };
+      // After a lost card dispute the bank took the money. Stripe shows only what Relofted itself had
+      // refunded before that: everything, a partial refund, or nothing.
+      if (order.dispute_outcome === 'lost')
+        return { refunded: order.refund_ref?.startsWith('re_') ? order.total_pence : partRefund, transferred: 0 };
       return { refunded: order.total_pence, transferred: 0 };
     case 'reversed':
       // The payout was taken back. A partial refund already made stays with the buyer.

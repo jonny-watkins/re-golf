@@ -173,7 +173,19 @@ test("database: a card dispute ends by the bank's decision, and nothing is paid 
     await clawback('reversed', order, 'trr_6');
     assert.equal(await state(order), 'cancelled refund_due ');
 
-    // 10. Members cannot end a dispute themselves.
+    // 10. The dispute was recorded but the payout was not stopped (the second step failed): the seller
+    //     still cannot be paid while the bank decides (rule PAY-08). Once the bank finds for Relofted, they can.
+    order = await posted();
+    await member(buyer, 'confirm_delivery', { order });
+    await member(buyer, 'accept', { order });
+    await system('chargeback', order, 'dp_1', 'evt_' + randomUUID());
+    assert.equal(await state(order), 'completed release_due open');
+    const claim = (id: string) => server<boolean>('select public.order_claim_release($1) as r', [id]);
+    assert.equal(await claim(order), false);
+    await dispute('won', order);
+    assert.equal(await claim(order), true);
+
+    // 11. Members cannot end a dispute themselves.
     await db.exec('reset role');
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [buyer]);
     await db.exec('set role authenticated');

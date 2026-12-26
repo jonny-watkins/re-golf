@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { reportError } from './error-monitor.js';
 import { disputeOutcome, overallOutcome, releaseKey, reversalKey, type DisputeOutcome } from './card-dispute.js';
 
 export type OrderRow = {
@@ -20,6 +21,8 @@ export type OrderRow = {
   transfer_ref?: string | null;
   /** Set once a payout has been taken back from the seller. */
   reversal_ref?: string | null;
+  /** Where a card dispute on the payment stands: open, won or lost. */
+  dispute_outcome?: string | null;
   /** Set when the buyer accepted a partial refund: the part of the item price given back. */
   partial_item_pence?: number | null;
   /** What the buyer gets back after a partial refund (that amount plus the same share of the fee). */
@@ -178,6 +181,11 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
           const paymentRef =
             typeof dispute.payment_intent === 'string' ? dispute.payment_intent : dispute.payment_intent?.id;
           const outcome = disputeOutcome(dispute.status);
+          // A closing status this code does not know would leave the order frozen: tell the owner.
+          if (paymentRef && !outcome)
+            reportError('Card dispute closed with a status the site does not know', undefined, {
+              status: String(dispute.status),
+            });
           return paymentRef && outcome
             ? { id: event.id, type: 'chargeback_closed', paymentRef, disputeRef: dispute.id, outcome }
             : { id: event.id, type: 'ignored' };
@@ -212,6 +220,10 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
       const intent = await stripe.paymentIntents.retrieve(order.payment_ref);
       const charge = typeof intent.latest_charge === 'string' ? intent.latest_charge : intent.latest_charge?.id;
       if (!charge) throw new Error('Payment has no charge to release from');
+      // A payout already made for this order, whose record was lost, is found and not made again. The
+      // provider remembers a repeated request for about a day only; this holds for as long as it takes.
+      for await (const made of stripe.transfers.list({ transfer_group: order.id, limit: 100 }))
+        if (!made.reversed && made.amount_reversed === 0 && made.metadata?.order_id === order.id) return made.id;
       // source_transaction ties the transfer to this buyer's charge, so it cannot
       // be funded by another order's money and may be created before settlement.
       const transfer = await stripe.transfers.create(
@@ -229,6 +241,9 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
     },
     async reverseTransfer(order) {
       if (!order.transfer_ref) throw new Error('Order has no payout to take back');
+      // The same for a payout already taken back whose record was lost.
+      const made = await stripe.transfers.retrieve(order.transfer_ref, { expand: ['reversals'] });
+      if (made.reversed && made.reversals.data[0]) return made.reversals.data[0].id;
       const reversal = await stripe.transfers.createReversal(
         order.transfer_ref,
         { metadata: { order_id: order.id } },

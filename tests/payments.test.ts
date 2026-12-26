@@ -217,7 +217,19 @@ test('Stripe webhooks are accepted only with a valid signature and map to order 
     outcome: 'lost',
   });
   assert.equal((closed('won') as { outcome?: string }).outcome, 'won');
-  assert.equal(closed('under_review').type, 'ignored');
+  // A closing status the code does not know is not acted on, and the owner is told: the order would
+  // otherwise stay frozen with nobody aware of it.
+  const reports: string[] = [];
+  const logged = console.error;
+  console.error = (...args: unknown[]) => reports.push(args.map(String).join(' '));
+  try {
+    assert.equal(closed('under_review').type, 'ignored');
+    assert.equal(closed('lost').type, 'chargeback_closed');
+  } finally {
+    console.error = logged;
+  }
+  assert.equal(reports.length, 1);
+  assert.match(reports[0], /status the site does not know/);
   assert.equal(
     payments.parseEvent(...sign({ id: 'evt_5', object: 'event', type: 'customer.created', data: { object: {} } })).type,
     'ignored',
@@ -380,6 +392,26 @@ test('settlement refunds and releases what the database has decided, and nothing
     { rpc: 'order_claim_release', p_order: 'partial-done' },
     { rpc: 'order_system', p_action: 'released', p_order: 'partial-done', p_ref: 'tr_partial-done', p_event: null },
   ]);
+});
+
+// Rule: PAY-09 (docs/rules-register.md)
+test('a refund is not attempted while the bank is deciding a card dispute on the payment', async () => {
+  const refundedOrders: string[] = [];
+  const payments = {
+    refund: async (o: OrderRow) => (refundedOrders.push(o.id), 're_' + o.id),
+    disputeResult: async () => null,
+  } as unknown as Payments;
+  const admin = fakeAdmin({
+    orders: [
+      order('bank-deciding', { status: 'cancelled', funds: 'refund_due', dispute_outcome: 'open' }),
+      order('bank-found-for-us', { status: 'cancelled', funds: 'refund_due', dispute_outcome: 'won' }),
+      order('ordinary', { status: 'cancelled', funds: 'refund_due' }),
+    ],
+    seller_accounts: [],
+  });
+  const result = await settleOrders(admin.client, payments);
+  assert.deepEqual(refundedOrders, ['bank-found-for-us', 'ordinary']);
+  assert.deepEqual([result.refunded, result.failed], [2, 0]);
 });
 
 // Rule: PAY-08 (docs/rules-register.md)
