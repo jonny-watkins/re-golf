@@ -1,9 +1,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { expectedMoney } from '../server/reconcile-expect';
+import { expectedMoney, overdue } from '../server/reconcile-expect';
 
 // £100 item, £5.95 delivery, £5.70 buyer fee.
 const order = { total_pence: 11165, item_pence: 10000, delivery_pence: 595 };
+
+test('the money check knows how long money may wait before it is a fault', () => {
+  const hour = 60,
+    day = 24 * hour;
+  // A refund, a payout or a payout being taken back should move within the hour.
+  for (const funds of ['refund_due', 'release_due', 'reversal_due']) {
+    assert.equal(overdue({ funds }, true, 59), false, funds);
+    assert.equal(overdue({ funds }, true, 61), true, funds);
+  }
+  // A seller who has not set up payouts can wait as long as they take.
+  assert.equal(overdue({ funds: 'release_due' }, false, 30 * day), false);
+  assert.equal(overdue({ funds: 'refund_due' }, false, 61), true);
+  // While a bank decides a card dispute, nothing can move: that is not a fault for about four months.
+  for (const funds of ['refund_due', 'held', 'reversed']) {
+    assert.equal(overdue({ funds, dispute_outcome: 'open' }, true, 119 * day), false, funds);
+    assert.equal(overdue({ funds, dispute_outcome: 'open' }, true, 121 * day), true, funds);
+  }
+  // Money that is not due to move is never overdue.
+  assert.equal(overdue({ funds: 'held' }, true, 400 * day), false);
+  assert.equal(overdue({ funds: 'released', dispute_outcome: 'won' }, true, 400 * day), false);
+});
 
 // Rules: FEE-05, FEE-06, PAY-09 (docs/rules-register.md)
 test('the money check expects from Stripe what the order rules say was paid and refunded', () => {

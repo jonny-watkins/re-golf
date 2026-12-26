@@ -38,3 +38,20 @@ export function expectedMoney(order: SettledOrder): { refunded: number; transfer
       return null;
   }
 }
+
+/**
+ * Whether an order has waited too long, given the minutes since it last changed. Money due to move
+ * (a refund, a payout, a payout being taken back) should move within the hour, except a payout to a
+ * seller who cannot be paid yet. While a bank is deciding a card dispute nothing can move, which is
+ * normal for weeks; after about four months something has been missed.
+ */
+export function overdue(
+  order: Pick<SettledOrder, 'funds' | 'dispute_outcome'>,
+  sellerCanBePaid: boolean,
+  minutes: number,
+) {
+  if (order.dispute_outcome === 'open') return minutes > 120 * 24 * 60;
+  if (!['release_due', 'refund_due', 'reversal_due'].includes(order.funds)) return false;
+  if (order.funds === 'release_due' && !sellerCanBePaid) return false;
+  return minutes > 60;
+}
