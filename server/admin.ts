@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { reportError } from './error-monitor.js';
 import { missing, must, type Result } from './db.js';
+import { disputeRefusal } from './card-dispute.js';
 import { sendIssuePhoto } from './orders.js';
 
 type Authenticate = (req: Request) => Promise<{ db: SupabaseClient; user: User }>;
@@ -47,7 +48,9 @@ export function adminRoutes(
     const list = (select: string) =>
       admin.from('orders').select(select).order('updated_at', { ascending: false }).limit(100);
     // The return columns arrive with a later migration; until then orders load without them.
-    let found = await list(columns + ',return_by,return_tracking,return_posted_at,return_escalated_at');
+    const returns = ',return_by,return_tracking,return_posted_at,return_escalated_at';
+    let found = await list(columns + returns + ',dispute_outcome');
+    if (found.error?.code === '42703') found = await list(columns + returns);
     if (found.error?.code === '42703') found = await list(columns);
     const orders = must(found, 'Orders') as unknown as { buyer_id: string; seller_id: string }[];
     const reports = must(
@@ -185,6 +188,15 @@ export function adminRoutes(
         p_ref: reference,
         p_event: null,
       });
+    } else if (order.funds === 'reversed') {
+      // A card dispute the bank decided for Relofted, after the seller's payout was taken back (rule PAY-09).
+      // The database refuses unless that is so.
+      result = await admin.rpc('order_dispute', {
+        p_action: input.decision,
+        p_order: id,
+        p_ref: reference,
+        p_event: null,
+      });
     } else if (input.decision === 'refund' && ['released', 'release_due'].includes(order.funds)) {
       // The seller has been, or is about to be, paid: take the payout back first.
       result = await admin.rpc('order_clawback', { p_action: 'start', p_order: id, p_ref: reference, p_refund: true });
@@ -210,7 +222,7 @@ export function adminRoutes(
       throw new HttpError(
         result.error.code === '23514' ? 409 : 503,
         result.error.code === '23514'
-          ? 'The order changed while you were deciding. Refresh and try again.'
+          ? disputeRefusal(result.error) || 'The order changed while you were deciding. Refresh and try again.'
           : 'The decision could not be saved. Please try again.',
       );
     await record(user, `order_${input.decision}`, id, input.note);

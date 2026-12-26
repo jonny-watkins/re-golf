@@ -6,6 +6,7 @@ import { reportError } from './error-monitor.js';
 import type { OrderRow, PaymentEvent, Payments } from './payments.js';
 import { rateLimit } from 'express-rate-limit';
 import { missing, must } from './db.js';
+import { checkOpenDisputes, closeDispute } from './card-dispute.js';
 import { claimRelease, definitelyNotPaid, unclaimRelease } from './payout-claim.js';
 import { normalisePhoto } from './images.js';
 import { maxPhotoBytes } from '../shared/listings.js';
@@ -163,6 +164,17 @@ export async function handlePaymentEvent(admin: SupabaseClient, event: PaymentEv
     });
     if (clawback.error && !['PGRST202', '42883'].includes(clawback.error.code || ''))
       throw new Error('Payout clawback failed');
+  } else if (event.type === 'chargeback_closed') {
+    const order = must(
+      await admin.from('orders').select('id').eq('payment_ref', event.paymentRef).maybeSingle(),
+      'Order lookup',
+    );
+    if (!order) {
+      reportError('Card dispute decision for unknown payment', undefined, { event: event.id });
+      return;
+    }
+    // The bank has decided (rule PAY-09). A refusal fails this message, so the provider sends it again.
+    await closeDispute(admin, order.id, event.outcome, event.disputeRef, event.id);
   }
 }
 
@@ -184,11 +196,13 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
     awaiting_payout_setup: 0,
     failed: 0,
   };
+  // A card dispute the bank has decided, whose message never arrived, is picked up here.
+  await checkOpenDisputes(admin, payments).catch(error => reportError('Card dispute check failed', error));
   // Payouts being taken back come first: a refund may be waiting on the money returning.
   const reversals = must(
     await admin
       .from('orders')
-      .select(columns + ',transfer_ref')
+      .select(columns + ',transfer_ref,reversal_ref')
       .eq('funds', 'reversal_due')
       .order('updated_at')
       .limit(50),
@@ -227,7 +241,7 @@ export async function settleOrders(admin: SupabaseClient, payments: Payments) {
   const releaseQueue = (select: string) =>
     admin.from('orders').select(select).eq('funds', 'release_due').order('updated_at').limit(50);
   // The partial refund columns arrive with a later migration; until then there are none.
-  let queued = await releaseQueue(columns + ',partial_item_pence,partial_refund_pence,partial_refund_ref');
+  let queued = await releaseQueue(columns + ',reversal_ref,partial_item_pence,partial_refund_pence,partial_refund_ref');
   if (queued.error && missing(queued.error)) queued = await releaseQueue(columns);
   const releases = must(queued, 'Release queue') as unknown as OrderRow[];
   // A partial refund the buyer accepted goes back to them first, whether or not the seller can be

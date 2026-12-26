@@ -144,6 +144,12 @@ export function renderEmail(
         `We have refunded ${money(data.total_pence)} for ${title} to your original payment method.`,
         `Your order: ${orders}`,
       ]);
+    case 'dispute_lost':
+      return wrap(`Order cancelled after a card dispute: ${title}`, [
+        `The buyer's bank has taken back the payment for ${title} after a card dispute. The order has been cancelled. You will not be paid for it, and if you had already been paid, that payout has been taken back.`,
+        `If you posted the item and think this is wrong, contact Relofted using the details on the site and we will look at it with you.`,
+        `Details: ${orders}`,
+      ]);
     case 'order_cancelled':
       return wrap(`Order cancelled: ${title}`, [
         `The order for ${title} has been cancelled and the buyer refunded.`,

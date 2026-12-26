@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { disputeOutcome, overallOutcome, releaseKey, reversalKey, type DisputeOutcome } from './card-dispute.js';
 
 export type OrderRow = {
   id: string;
@@ -17,6 +18,8 @@ export type OrderRow = {
   checkout_ref: string | null;
   payment_ref: string | null;
   transfer_ref?: string | null;
+  /** Set once a payout has been taken back from the seller. */
+  reversal_ref?: string | null;
   /** Set when the buyer accepted a partial refund: the part of the item price given back. */
   partial_item_pence?: number | null;
   /** What the buyer gets back after a partial refund (that amount plus the same share of the fee). */
@@ -29,6 +32,7 @@ export type PaymentEvent = { id: string } & (
   | { type: 'failed'; orderId: string }
   | { type: 'account'; account: string; payoutsEnabled: boolean }
   | { type: 'chargeback'; paymentRef: string; disputeRef: string }
+  | { type: 'chargeback_closed'; paymentRef: string; disputeRef: string; outcome: DisputeOutcome }
   | { type: 'ignored' }
 );
 
@@ -50,6 +54,8 @@ export type Payments = {
   reverseTransfer(order: OrderRow): Promise<string>;
   /** Closes a seller's payout account when they delete their Relofted account. */
   closeSellerAccount(account: string): Promise<void>;
+  /** How the card disputes on a payment ended, once the bank has decided them all; null until then. */
+  disputeResult(paymentRef: string): Promise<{ disputeRef: string; outcome: DisputeOutcome } | null>;
   /** Asks the provider directly whether the seller can receive transfers yet. */
   accountReady(account: string): Promise<boolean>;
 };
@@ -167,6 +173,15 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
             ? { id: event.id, type: 'chargeback', paymentRef, disputeRef: dispute.id }
             : { id: event.id, type: 'ignored' };
         }
+        case 'charge.dispute.closed': {
+          const dispute = event.data.object;
+          const paymentRef =
+            typeof dispute.payment_intent === 'string' ? dispute.payment_intent : dispute.payment_intent?.id;
+          const outcome = disputeOutcome(dispute.status);
+          return paymentRef && outcome
+            ? { id: event.id, type: 'chargeback_closed', paymentRef, disputeRef: dispute.id, outcome }
+            : { id: event.id, type: 'ignored' };
+        }
         default:
           return { id: event.id, type: 'ignored' };
       }
@@ -208,7 +223,7 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
           source_transaction: charge,
           metadata: { order_id: order.id },
         },
-        { idempotencyKey: `release-${order.id}` },
+        { idempotencyKey: releaseKey(order) },
       );
       return transfer.id;
     },
@@ -217,9 +232,16 @@ export function stripePayments(secretKey: string, ...webhookSecrets: string[]): 
       const reversal = await stripe.transfers.createReversal(
         order.transfer_ref,
         { metadata: { order_id: order.id } },
-        { idempotencyKey: `reversal-${order.id}` },
+        { idempotencyKey: reversalKey(order) },
       );
       return reversal.id;
+    },
+    async disputeResult(paymentRef) {
+      const disputes = (await stripe.disputes.list({ payment_intent: paymentRef, limit: 20 })).data;
+      const outcome = overallOutcome(disputes.map(dispute => dispute.status));
+      if (!outcome) return null;
+      const decided = disputes.find(dispute => disputeOutcome(dispute.status) === outcome)!;
+      return { disputeRef: decided.id, outcome };
     },
     async createSellerAccount(sellerId, email) {
       // Accounts v2 "recipient": the seller only receives transfers; Relofted is the merchant.

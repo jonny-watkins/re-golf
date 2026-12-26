@@ -27,7 +27,7 @@ Nothing here has been done yet. The current preview, database and Stripe sandbox
 - [ ] [J] In Stripe, complete business verification ("Get your live account") and enable Connect in live mode with the same choices as the sandbox: *you collect payments and pay recipients*.
 - [ ] [J] Set the public business name to Relofted (it appears on the payment page and card statements).
 - [ ] [J] Live mode → Developers → Webhooks: create **two** destinations pointing at `https://<your domain>/api/stripe/webhook`, both with Snapshot payloads:
-  - Scope **Your account**, events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.dispute.created`
+  - Scope **Your account**, events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.dispute.created`, `charge.dispute.closed`
   - Scope **Connected accounts**, event: `account.updated` (not `account.external_account.updated`)
 - [ ] [J] Copy the live secret key (`sk_live_…`) and both signing secrets (`whsec_…`).
 

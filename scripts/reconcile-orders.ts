@@ -35,13 +35,17 @@ type Order = {
   updated_at: string;
   partial_item_pence?: number | null;
   partial_refund_pence?: number | null;
+  dispute_outcome?: string | null;
 };
 
 const columns = 'id,title,status,funds,total_pence,item_pence,delivery_pence,payment_ref,seller_id,updated_at';
 const read = (select: string) =>
   admin.from('orders').select(select).gte('created_at', since.toISOString()).order('created_at');
 // An accepted partial refund changes what Stripe should show. Its columns arrive with a later migration.
-let found = await read(columns + ',partial_item_pence,partial_refund_pence');
+const partial = ',partial_item_pence,partial_refund_pence';
+// So does the bank's decision on a card dispute; its column arrives later still.
+let found = await read(columns + partial + ',dispute_outcome');
+if (found.error && missing(found.error)) found = await read(columns + partial);
 if (found.error && missing(found.error)) found = await read(columns);
 const { data, error } = found;
 if (error) throw new Error('Orders could not be read: ' + error.code);
@@ -72,7 +76,13 @@ for (const order of orders) {
     problems.push(
       `${label}: Stripe charged ${money(intent.amount_received)} (${intent.status}), order total is ${money(order.total_pence)}`,
     );
-  if (charge?.disputed && order.status !== 'disputed' && !['refunded', 'reversed'].includes(order.funds))
+  // A dispute the bank decided for Relofted is over: the order carries on as any other.
+  if (
+    charge?.disputed &&
+    order.status !== 'disputed' &&
+    order.dispute_outcome !== 'won' &&
+    !['refunded', 'reversed'].includes(order.funds)
+  )
     problems.push(`${label}: Stripe shows a card dispute but the order is not frozen`);
   const expect = (wantRefund: number, wantTransfer: number) => {
     if (refunded !== wantRefund)

@@ -40,6 +40,7 @@ const templates = [
   'order_refunding',
   'order_refunded',
   'order_cancelled',
+  'dispute_lost',
   'new_message',
 ];
 
