@@ -96,6 +96,10 @@ test('the queue sends once, drops stale or unsendable emails, and gives up on re
     { id: 6, user_id: 'seller', template: 'mystery', data, created_at: now, attempts: 0, sent_at: null },
     { id: 7, user_id: 'seller', template: 'order_paid_out', data, created_at: now, attempts: 0, sent_at: now },
     { id: 8, user_id: 'robot', template: 'order_paid', data, created_at: now, attempts: 0, sent_at: null },
+    // An email whose details are incomplete cannot be written. It must not stop the emails after it.
+    { id: 9, user_id: 'seller', template: 'order_paid', data: {}, created_at: now, attempts: 0, sent_at: null },
+    { id: 10, user_id: 'seller', template: 'order_paid', data: {}, created_at: now, attempts: 4, sent_at: null },
+    { id: 11, user_id: 'buyer', template: 'order_posted', data, created_at: now, attempts: 0, sent_at: null },
   ];
   const emails: Record<string, string> = {
     seller: 'seller@golfmail.co.uk',
@@ -154,8 +158,9 @@ test('the queue sends once, drops stale or unsendable emails, and gives up on re
     if (message.to.startsWith('bounces')) throw new Error('Email provider returned 500');
     sent.push(`${message.to}: ${message.subject}`);
   };
-  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 1, dropped: 4, failed: 2 });
-  assert.deepEqual(sent, ['seller@golfmail.co.uk: You sold Ping G430: post it by Sunday 22 November at 15:36']);
+  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 2, dropped: 4, failed: 4 });
+  assert.equal(sent[0], 'seller@golfmail.co.uk: You sold Ping G430: post it by Sunday 22 November at 15:36');
+  assert.match(sent[1], /^buyer@golfmail\.co\.uk: /);
   const state = Object.fromEntries(
     rows.map(row => [row.id, `${row.sent_at ? 'done' : 'queued'}${row.last_error ? ' (' + row.last_error + ')' : ''}`]),
   );
@@ -168,6 +173,9 @@ test('the queue sends once, drops stale or unsendable emails, and gives up on re
     6: 'done (unknown template)',
     7: 'done',
     8: 'done (no address)',
+    9: 'queued (Invalid time value)',
+    10: 'done (gave up: Invalid time value)',
+    11: 'done',
   });
   for (const address of ['a@example.com', 'a@EXAMPLE.org', 'x@deleted.invalid', 'a@shop.test', 'a@localhost'])
     assert.equal(undeliverable(address), true, address);
@@ -176,16 +184,16 @@ test('the queue sends once, drops stale or unsendable emails, and gives up on re
   assert.equal(rows[3].attempts, 1);
   // Taken through the database's claim, oldest first, so two runs can never send the same email.
   assert.deepEqual(claims, [['email_claim', { p_limit: 50 }]]);
-  assert.equal(sent.length, 1);
+  assert.equal(sent.length, 2);
   // The email that failed was handed back, so the next run tries it again; it is not sent twice.
   assert.equal(rows[3].claimed_at, null);
-  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 0, dropped: 0, failed: 1 });
+  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 0, dropped: 0, failed: 2 });
   assert.equal(rows[3].attempts, 2);
   // A database without the claim (the migration not yet applied) still sends, the old way.
   claimError = { code: 'PGRST202' };
-  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 0, dropped: 0, failed: 1 });
+  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 0, dropped: 0, failed: 2 });
   assert.equal(rows[3].attempts, 3);
   // Running again sends nothing twice; only the retry is attempted.
-  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 0, dropped: 0, failed: 1 });
-  assert.equal(sent.length, 1);
+  assert.deepEqual(await sendPendingEmails(admin, send, origin), { sent: 0, dropped: 0, failed: 2 });
+  assert.equal(sent.length, 2);
 });

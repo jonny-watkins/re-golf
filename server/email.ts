@@ -221,18 +221,20 @@ export async function sendPendingEmails(admin: SupabaseClient, send: EmailSender
   const finish = (id: number, note: string | null) =>
     admin.from('email_outbox').update({ sent_at: new Date().toISOString(), last_error: note }).eq('id', id);
   for (const row of (pending.data as Row[]).sort((a, b) => a.id - b.id)) {
-    // A new-message email says who wrote. The name is looked up now, not stored in the queue.
-    const data =
-      row.template === 'new_message' && row.data.conversation_id
-        ? { ...row.data, from_name: await messageSender(admin, String(row.data.conversation_id), row.user_id) }
-        : row.data;
-    const message = renderEmail(row.template, data, origin);
-    if (!message || Date.parse(row.created_at) < Date.now() - 86_400_000) {
-      await finish(row.id, message ? 'expired' : 'unknown template');
-      result.dropped++;
-      continue;
-    }
+    // Everything for one email is inside this guard, the writing of it included: an email that cannot
+    // be written (its details are incomplete) counts as a failure and never stops the emails after it.
     try {
+      // A new-message email says who wrote. The name is looked up now, not stored in the queue.
+      const data =
+        row.template === 'new_message' && row.data.conversation_id
+          ? { ...row.data, from_name: await messageSender(admin, String(row.data.conversation_id), row.user_id) }
+          : row.data;
+      const message = renderEmail(row.template, data, origin);
+      if (!message || Date.parse(row.created_at) < Date.now() - 86_400_000) {
+        await finish(row.id, message ? 'expired' : 'unknown template');
+        result.dropped++;
+        continue;
+      }
       const found = await admin.auth.admin.getUserById(row.user_id);
       const to = found.data.user?.email;
       if (!to || undeliverable(to)) {
