@@ -281,19 +281,22 @@ try {
   assert.equal(await transferred(second.order.id), 3095, 'the seller has been paid once, in the end');
   assert.equal(await refunded(second.intent), 0);
 
-  step('3. the bank finds for Relofted, and support refunds the buyer instead: payout back, then refund');
+  // Rule PAY-10. (Support choosing to refund the buyer in place of the second payout is proved against
+  // the database in memory, in tests/card-dispute.test.ts: a third dispute here would add seven minutes.)
+  step('3. once the seller has been paid again the sale is final: support cannot refund it');
   const refund = await resolve(second.order.id, 'refund');
-  assert.equal(refund.status, 200, JSON.stringify(refund.data));
-  await until('the refund', async () => (await state(second.order.id)) === 'cancelled refunded won', 420);
+  assert.equal(refund.status, 409, JSON.stringify(refund.data));
+  assert.match(refund.data.error, /sale is final/);
+  assert.equal(await state(second.order.id), 'completed released won');
   assert.deepEqual(
     [await refunded(second.intent), await transferred(second.order.id)],
-    [second.order.total_pence, 0],
-    'the buyer has the whole payment back and the seller has nothing',
+    [0, 3095],
+    'the buyer has not been refunded and the seller keeps the one payout',
   );
   console.log('   history:', (await trail(second.order.id)).join(', '));
 
   console.log(
-    '\nCard dispute check passed: frozen while the bank decides, closed by itself when lost, paid again or refunded when won.',
+    '\nCard dispute check passed: frozen while the bank decides, closed by itself when lost, paid again when won, and final once paid.',
   );
 } catch (error) {
   console.log(
