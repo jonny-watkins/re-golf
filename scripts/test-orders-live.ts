@@ -13,6 +13,7 @@ import { createClient } from '@supabase/supabase-js';
 import { readConfig } from '../server/config.js';
 import { assertDevelopmentOnly } from './dev-guard.js';
 import { settleOrders } from '../server/orders.js';
+import { sendcloudClient } from '../server/sendcloud.js';
 import { stripePayments } from '../server/payments.js';
 import { createApp } from '../server/app.js';
 import { once } from 'node:events';
@@ -765,6 +766,106 @@ try {
           assert.equal((await call(bob, `/api/orders/${row.id}/cancel`, {})).status, 200);
         } finally {
           await admin.from('seller_addresses').delete().eq('seller_id', seller.id);
+        }
+      },
+    );
+  // The postage label. Needs the Sendcloud keys in the local settings file and migration
+  // 20261226160000_postage_labels.sql. Only Sendcloud's free test label is ever made: it costs nothing
+  // and goes nowhere.
+  if (!config.sendcloud || (await admin.from('orders').select('label_parcel').limit(1)).error)
+    console.log('SKIP postage label: needs the Sendcloud keys and 20261226160000_postage_labels.sql');
+  else
+    await check(
+      'Relofted buys the label, the seller prints it and posts, and is paid the item price only (ORD-17, ORD-18, FEE-09)',
+      async () => {
+        assert.equal(config.sendcloud!.testLabels, true, 'this check must never buy a real label');
+        const sendcloud = sendcloudClient(config.sendcloud!);
+        const origin = 'http://127.0.0.1:' + (local!.address() as AddressInfo).port;
+        const call = async (user: User, path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') =>
+          fetch(origin + path, {
+            method,
+            headers: { Authorization: 'Bearer ' + user.token, 'Content-Type': 'application/json' },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          });
+        /** An order for a £20 club with the cheapest postage service chosen, paid. */
+        const paidOrder = async () => {
+          const item = await newListing(seller, 2000);
+          const offered = ((await (await call(bob, '/api/orders/postage', { listing_id: item })).json()) as any)
+            .options;
+          assert.ok(Array.isArray(offered) && offered.length, 'postage services are offered');
+          const made = await call(bob, '/api/orders', {
+            listing_id: item,
+            protection_start: true,
+            request_id: randomUUID(),
+            postage_option: offered[0].code,
+            postage_pence: offered[0].pence,
+          });
+          assert.equal(made.status, 201);
+          const row = await dbOrder(((await made.json()) as any).order.id);
+          await pay(row);
+          return row.id as string;
+        };
+        const address = { name: 'Test Seller', line1: '1 Test Fairway', city: 'Leeds', postcode: 'LS1 4AP' };
+        assert.equal((await call(seller, '/api/me/sending-address', address, 'PUT')).status, 200);
+        const made: string[] = [];
+        try {
+          const id = await paidOrder();
+          made.push(id);
+          // Before the label is bought there is nothing to download.
+          assert.equal((await call(seller, `/api/orders/${id}/label`)).status, 404);
+          const ran = (await settleOrders(admin, payments, sendcloud)) as Record<string, number>;
+          assert.ok(ran.labels_bought >= 1, JSON.stringify(ran));
+          const labelled = await dbOrder(id);
+          assert.ok(labelled.label_parcel && labelled.label_shipment && labelled.label_at, 'the label is on the order');
+          assert.ok(labelled.label_tracking.length >= 6, 'with a tracking number');
+          // A second run buys nothing more for it.
+          await settleOrders(admin, payments, sendcloud);
+          assert.equal((await dbOrder(id)).label_parcel, labelled.label_parcel);
+          // The seller downloads a PDF; the buyer cannot.
+          const pdf = await call(seller, `/api/orders/${id}/label`);
+          assert.equal(pdf.status, 200);
+          assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+          assert.equal(
+            Buffer.from(await pdf.arrayBuffer())
+              .subarray(0, 4)
+              .toString(),
+            '%PDF',
+          );
+          assert.equal((await call(bob, `/api/orders/${id}/label`)).status, 404);
+          // The seller marks it posted without typing: the label's tracking number is used.
+          assert.equal((await call(seller, `/api/orders/${id}/dispatch`, {})).status, 200);
+          const posted = await dbOrder(id);
+          assert.deepEqual([posted.status, posted.tracking], ['dispatched', labelled.label_tracking]);
+          assert.equal((await call(seller, `/api/orders/${id}/label`)).status, 404, 'no download once posted');
+          // The buyer accepts, and the seller is paid the item price: the postage went on the label.
+          await api(bob, `/api/orders/${id}/accept`, {});
+          await until(
+            async () => (await settleOrders(admin, payments, sendcloud), (await dbOrder(id)).funds === 'released'),
+          );
+          assert.equal((await stripe.transfers.retrieve((await dbOrder(id)).transfer_ref)).amount, 2000);
+
+          // An order the seller never posts: it is refunded, and its unused label is cancelled.
+          const unposted = await paidOrder();
+          made.push(unposted);
+          await settleOrders(admin, payments, sendcloud);
+          assert.ok((await dbOrder(unposted)).label_parcel, 'a label was bought');
+          await admin
+            .from('orders')
+            .update({ dispatch_by: new Date(Date.now() - 60_000).toISOString() })
+            .eq('id', unposted);
+          await until(async () => {
+            await settleOrders(admin, payments, sendcloud);
+            const row = await dbOrder(unposted);
+            return row.status === 'cancelled' && row.funds === 'refunded' && Boolean(row.label_cancelled_at);
+          });
+        } finally {
+          await admin.from('seller_addresses').delete().eq('seller_id', seller.id);
+          // Leave no test label behind at the carrier if the check stopped part-way.
+          for (const id of made) {
+            const row = await dbOrder(id).catch(() => null);
+            if (row?.label_shipment && !row.label_cancelled_at && !row.dispatched_at)
+              await sendcloud.cancel(row.label_shipment).catch(() => {});
+          }
         }
       },
     );
