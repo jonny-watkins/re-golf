@@ -16,6 +16,7 @@ import { forwardedCount } from './proxy-check.js';
 import { requestsPerMinute } from './request-limit.js';
 import { orderRoutes, paymentWebhook, settleOrders } from './orders.js';
 import { stripePayments, type Payments } from './payments.js';
+import { sendcloudClient, type Sendcloud } from './sendcloud.js';
 import { adminRoutes } from './admin.js';
 import { searchFilters } from './search.js';
 import { accountRoutes } from './account.js';
@@ -38,6 +39,7 @@ export function createApp(
   storageOverride?: SupabaseClient,
   paymentsOverride?: Payments,
   emailOverride?: EmailSender,
+  sendcloudOverride?: Pick<Sendcloud, 'options'>,
 ) {
   const app = express();
   const jobs: BackgroundJobs = {};
@@ -548,7 +550,15 @@ export function createApp(
   socialRoutes(app, authenticated, columns, storageAdmin);
   complianceRoutes(app, authenticated);
   shippingRoutes(app, authenticated);
-  if (payments && storageAdmin) orderRoutes(app, authenticated, storageAdmin, payments, config.origin);
+  if (payments && storageAdmin)
+    orderRoutes(
+      app,
+      authenticated,
+      storageAdmin,
+      payments,
+      config.origin,
+      sendcloudOverride || (config.sendcloud ? sendcloudClient(config.sendcloud) : null),
+    );
   if (storageAdmin) {
     accountRoutes(app, authenticated, storageAdmin, payments);
     const sender = emailOverride || (config.emailApiKey ? resendSender(config.emailApiKey, config.emailFrom) : null);

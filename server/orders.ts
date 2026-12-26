@@ -10,6 +10,8 @@ import { checkOpenDisputes, closeDispute, type DisputeOutcome } from './card-dis
 import { claimRelease, definitelyNotPaid, unclaimRelease } from './payout-claim.js';
 import { normalisePhoto } from './images.js';
 import { maxPhotoBytes } from '../shared/listings.js';
+import { postageOptions } from './postage.js';
+import type { Sendcloud } from './sendcloud.js';
 
 type Authenticate = (req: Request) => Promise<{ db: SupabaseClient; user: User }>;
 const orderColumns =
@@ -333,6 +335,7 @@ export function orderRoutes(
   admin: SupabaseClient,
   payments: Payments,
   origin: string,
+  sendcloud: Pick<Sendcloud, 'options'> | null = null,
 ) {
   const empty = z.object({}).strict();
   async function startPayment(order: OrderRow, buyerEmail?: string) {
@@ -536,6 +539,13 @@ export function orderRoutes(
     const { db } = await authenticate(req);
     const { listing_id } = z.object({ listing_id: z.uuid() }).strict().parse(req.body);
     res.json({ quote: check(await db.rpc('order_action', { p_action: 'quote', p_listing: listing_id })) });
+  });
+  // The postage services a buyer can choose for a listing, with prices (plan task 9). Null when
+  // postage labels are not switched on or prices cannot be had: postage is then the fixed charge.
+  app.post('/api/orders/postage', async (req, res) => {
+    await authenticate(req);
+    const { listing_id } = z.object({ listing_id: z.uuid() }).strict().parse(req.body);
+    res.json({ options: await postageOptions(admin, sendcloud, listing_id) });
   });
   app.post('/api/orders', async (req, res) => {
     const { db, user } = await authenticate(req);

@@ -29,6 +29,10 @@ const child = spawn(process.execPath, ['dist/server.js'], {
     EMAIL_API_KEY: '',
     EMAIL_FROM: '',
     ADMIN_EMAILS: '',
+    // Postage labels need payments, which this run leaves out.
+    SENDCLOUD_PUBLIC_KEY: '',
+    SENDCLOUD_SECRET_KEY: '',
+    SENDCLOUD_WEBHOOK_SECRET: '',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
