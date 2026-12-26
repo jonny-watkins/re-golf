@@ -20,8 +20,17 @@ export type AppConfig = {
 export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   const onRender = env.RENDER === 'true';
   const previewPassword = env.PREVIEW_ACCESS_PASSWORD || '';
-  if (onRender && previewPassword.length < 24)
-    throw new Error('Set PREVIEW_ACCESS_PASSWORD to at least 24 characters for the private development preview.');
+  // A hosted site is private unless it is deliberately opened: a missing password never opens it.
+  const sitePublic = env.SITE_PUBLIC?.trim() || 'false';
+  if (!['true', 'false'].includes(sitePublic)) throw new Error('SITE_PUBLIC must be true or false.');
+  if (sitePublic === 'true' && previewPassword)
+    throw new Error(
+      'The site cannot be both public and behind a password: remove PREVIEW_ACCESS_PASSWORD or SITE_PUBLIC.',
+    );
+  if (onRender && sitePublic !== 'true' && previewPassword.length < 24)
+    throw new Error(
+      'Set PREVIEW_ACCESS_PASSWORD to at least 24 characters for a private site, or SITE_PUBLIC=true to open the site to everyone.',
+    );
   const supabaseUrl = env.SUPABASE_URL?.trim() || '';
   const publishableKey = env.SUPABASE_PUBLISHABLE_KEY?.trim() || '';
   // The server-only key that bypasses row-level security: payments, support, account deletion, emails and photo
