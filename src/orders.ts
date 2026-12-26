@@ -1,4 +1,5 @@
 import { sameRequestNextTry } from '../shared/retry';
+import { sellerPostage, sellerReceives } from '../shared/seller-postage';
 import { trackingLink } from '../shared/tracking';
 import { maxPhotoBytes } from '../shared/listing-options';
 
@@ -14,6 +15,9 @@ type Order = {
   delivery_pence: number;
   /** The postage service the buyer chose, where there was a choice. */
   postage_name?: string | null;
+  /** When Relofted bought the postage label, and when it was cancelled unused. */
+  label_at?: string | null;
+  label_cancelled_at?: string | null;
   total_pence: number;
   status: string;
   funds: string;
@@ -258,13 +262,18 @@ export function setupOrders(
       'p',
       buying
         ? `Item ${money(order.item_pence)} + buyer protection ${money(order.fee_pence)} + ${order.postage_name ? `postage by ${order.postage_name}` : 'tracked delivery'} ${money(order.delivery_pence)} = ${money(order.total_pence)}`
-        : order.partial_item_pence
-          ? `You receive ${money(order.item_pence + order.delivery_pence - order.partial_item_pence)} (item ${money(order.item_pence)} + postage ${money(order.delivery_pence)} − partial refund ${money(order.partial_item_pence)})`
-          : `You receive ${money(order.item_pence + order.delivery_pence)} (item ${money(order.item_pence)} + postage ${money(order.delivery_pence)})`,
+        : sellerReceives(order),
       'order-amounts',
     );
-    if (!buying && order.postage_name && ['paid', 'awaiting_payment'].includes(order.status))
-      add(row, 'p', `The buyer chose and paid for postage by ${order.postage_name}. Post the item with that service.`);
+    const posting = sellerPostage(order);
+    if (!buying && order.status === 'paid' && posting !== 'own')
+      add(
+        row,
+        'p',
+        posting === 'label'
+          ? `Relofted has bought the postage label (${order.postage_name}). Download and print it, fix it to the parcel and hand the parcel to the carrier. Then press "I have posted it".`
+          : `The buyer chose postage by ${order.postage_name}. Relofted is buying the label: it appears here within a few minutes. If you post another way, enter the carrier and tracking number.`,
+      );
     tracked(row, 'Tracking', order.tracking);
     if (order.issue) add(row, 'p', `Reported problem: ${order.issue}`);
     if (issuePhotos.length) {
@@ -346,7 +355,18 @@ export function setupOrders(
       );
       button(actions, 'Cancel', act(order, 'cancel'));
     }
-    if (!buying && order.status === 'paid') {
+    if (!buying && order.status === 'paid' && posting === 'label') {
+      const link = add(actions, 'a', 'Download postage label', 'button button-dark');
+      link.hidden = true;
+      void photoUrl(`/api/orders/${order.id}/label`).then(url => {
+        if (!url) return;
+        link.href = url;
+        link.download = 'relofted-postage-label.pdf';
+        link.hidden = false;
+      });
+      // The server fills in the label's own tracking number.
+      button(actions, 'I have posted it', act(order, 'dispatch'), true);
+    } else if (!buying && order.status === 'paid') {
       const input = add(actions, 'input');
       input.placeholder = 'Carrier and tracking number';
       input.maxLength = 100;

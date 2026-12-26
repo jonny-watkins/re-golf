@@ -13,6 +13,7 @@ import { maxPhotoBytes } from '../shared/listings.js';
 import { chosenPostage, postageOptions } from './postage.js';
 import type { Sendcloud } from './sendcloud.js';
 import { buyLabels, cancelUnusedLabels } from './labels.js';
+import { labelTracking } from './seller-label.js';
 
 type Authenticate = (req: Request) => Promise<{ db: SupabaseClient; user: User }>;
 const orderColumns =
@@ -20,6 +21,7 @@ const orderColumns =
 const returnColumns = ',return_address,return_by,return_tracking,return_posted_at,return_escalated_at';
 const partialColumns = ',partial_offer_pence,partial_item_pence,partial_refund_pence,return_label_at';
 const postageColumns = ',postage_name';
+const labelColumns = ',label_at,label_cancelled_at';
 // Settling a reported problem: these go to order_return, the rest to order_action.
 const returnActions = [
   'withdraw',
@@ -370,7 +372,9 @@ export function orderRoutes(
     const list = (columns: string) =>
       db.from('orders').select(columns).order('created_at', { ascending: false }).limit(50);
     // Columns from later migrations; until they are applied, orders load without them.
-    let found = await list(orderColumns + returnColumns + partialColumns + postageColumns);
+    const upToPostage = orderColumns + returnColumns + partialColumns + postageColumns;
+    let found = await list(upToPostage + labelColumns);
+    if (found.error?.code === '42703') found = await list(upToPostage);
     if (found.error?.code === '42703') found = await list(orderColumns + returnColumns + partialColumns);
     if (found.error?.code === '42703') found = await list(orderColumns + returnColumns);
     if (found.error?.code === '42703') found = await list(orderColumns);
@@ -687,10 +691,12 @@ export function orderRoutes(
       .strict()
       .parse(req.body);
     const settling = returnActions.includes(action);
+    // Posted with the label Relofted bought: its tracking number is used unless the seller gives another.
+    const note = text || (action === 'dispatch' ? await labelTracking(admin, id) : null);
     const done = await db.rpc(settling ? 'order_return' : 'order_action', {
       p_action: action,
       p_order: id,
-      p_text: text ?? null,
+      p_text: note ?? text ?? null,
     });
     if (settling && done.error && ['PGRST202', '42883'].includes(done.error.code || ''))
       throw new HttpError(503, 'Returns are not available yet.');
