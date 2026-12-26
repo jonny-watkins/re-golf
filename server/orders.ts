@@ -14,6 +14,7 @@ import { chosenPostage, postageOptions } from './postage.js';
 import type { Sendcloud } from './sendcloud.js';
 import { buyLabels, cancelUnusedLabels } from './labels.js';
 import { labelTracking } from './seller-label.js';
+import { followParcels } from './parcel-tracking.js';
 
 type Authenticate = (req: Request) => Promise<{ db: SupabaseClient; user: User }>;
 const orderColumns =
@@ -199,13 +200,21 @@ export async function handlePaymentEvent(
 export async function settleOrders(
   admin: SupabaseClient,
   payments: Payments,
-  sendcloud: Pick<Sendcloud, 'createLabel' | 'cancel'> | null = null,
+  sendcloud: Pick<Sendcloud, 'createLabel' | 'cancel' | 'tracking'> | null = null,
 ) {
   const swept = must(await admin.rpc('order_sweep'), 'Order sweep') as Record<string, number>;
   // Postage labels: buy one for each newly paid order, and cancel those of orders cancelled unposted.
-  const labels = { labels_bought: 0, labels_cancelled: 0, labels_failed: 0 };
+  // Then the carrier's tracking moves labelled orders on to posted and delivered (rule ORD-19).
+  const labels = {
+    labels_bought: 0,
+    labels_cancelled: 0,
+    labels_failed: 0,
+    tracked_posted: 0,
+    tracked_delivered: 0,
+    tracking_failed: 0,
+  };
   if (sendcloud) {
-    for (const work of [buyLabels, cancelUnusedLabels])
+    for (const work of [buyLabels, cancelUnusedLabels, followParcels])
       await work(admin, sendcloud).then(
         done => {
           for (const [key, count] of Object.entries(done)) labels[key as keyof typeof labels] += count;

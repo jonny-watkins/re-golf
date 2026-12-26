@@ -115,6 +115,24 @@ export function sendcloudClient(
     },
 
     /**
+     * The steps of a parcel's journey so far, newest first. Empty for a parcel Sendcloud does not know.
+     */
+    async tracking(number: string): Promise<{ phase: string; exception: string | null }[]> {
+      const response = await call(
+        'GET',
+        `/parcels/tracking/${encodeURIComponent(number)}?exclude_informative_events=true`,
+      );
+      if (response.status === 404) return [];
+      if (!response.ok) throw new Error(`Tracking unavailable (${response.status})`);
+      const data = ((await response.json()) as { data?: { events?: { phase?: string; exception?: string | null }[] } })
+        .data;
+      return (data?.events || []).map(event => ({
+        phase: String(event.phase || ''),
+        exception: event.exception || null,
+      }));
+    },
+
+    /**
      * Buys (announces) the label. Repeat-safe: the order id is the external reference, and Sendcloud
      * returns the existing shipment rather than a second label if it was already made.
      */

@@ -158,6 +158,7 @@ function fakeAdmin(tables: Record<string, Row[]>, rpcFails = false) {
         order: () => query,
         limit: () => query,
         eq: (key: string, value: unknown) => ((rows = rows.filter(row => row[key] === value)), query),
+        in: (key: string, values: unknown[]) => ((rows = rows.filter(row => values.includes(row[key]))), query),
         is: (key: string, value: unknown) => ((rows = rows.filter(row => (row[key] ?? null) === value)), query),
         not: (key: string, _is: string, value: unknown) => (
           (rows = rows.filter(row => (row[key] ?? null) !== value)),
@@ -359,6 +360,7 @@ test('each settlement run buys and cancels labels when postage labels are switch
       carrier: 'FedEx',
     }),
     cancel: async () => true,
+    tracking: async () => [],
   };
   const on = fakeAdmin(tables());
   const ran = await settleOrders(on.client, {} as Payments, sendcloud);
